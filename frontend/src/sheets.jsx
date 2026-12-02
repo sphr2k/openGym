@@ -1,3 +1,4 @@
+import { inRecordPeriod, recordHistory } from './lib/record-period.js'
 import { explainEstimate } from '../../shared/strength/e10rm.ts'
 import { tempoSheet } from './components/Tempo.jsx'
 import { useCircuit } from './store/useCircuit.js'
@@ -84,7 +85,7 @@ import { exerciseHistory } from './lib/exercise-history.js'
 import { relativeSeries } from './lib/relative-strength.js'
 import { isBellEx, dbLoadOf, dbLoadFor, withDbLoad, entryDbLoad, currentDbLoad, isOneArm, dumbbellsOf, ownsDumbbells, withDumbbells, ownsNoDumbbells, withNoDumbbells, presetWeights, cleanWeights, canHaveStack, stackOf, withStack, stackFromStep, parseWeightList } from './lib/dumbbells.js'
 import { nextStep } from './lib/weight-step.js'
-import { policyFor, profileRule, defaultIncrement, POLICIES_FOR, POLICY_NAME, POLICY_DESC, MAX_BW_SETS, MAX_TRIPLE_SETS, DENSITY_FLOOR, dupReps } from './lib/progression.js'
+import { policyFor, profileRule, progressionRepRange, forecastRirOf, defaultIncrement, POLICIES_FOR, POLICY_NAME, POLICY_DESC, MAX_BW_SETS, MAX_TRIPLE_SETS, DENSITY_FLOOR, dupReps } from './lib/progression.js'
 import { normalizeRepRange } from './lib/rep-range.js'
 import { isBackoff, backoffWeights } from './lib/backoff.js'
 import { isPyramid, normalizePyramid, normalizePyramidRest, normalizePyramidWeight, pyramidFromFlat, flatFromPyramid, pyramidLabel, PYRAMID_MAX, MAX_PYRAMID_SETS, PYRAMID_PRESETS } from './lib/pyramid.js'
@@ -1441,7 +1442,7 @@ export const barDefaultsSheet = () => ui().openSheet(close => <BarDefaultsSheet 
 // for a set you have not done — so the number is reachable before there is any history.
 function OneRM({ ex }) {
   const st = exView(useStore(s => s.S), ex.id)
-  const best = best1RM(st, ex.id)
+  const best = best1RM(recordHistory(st), ex.id)
   const [w, setW] = useState(best ? best.w : (st.exWeights[ex.id] || {}).w || 20)
   const [r, setR] = useState(best ? best.r : 5)
   const est = estimate1RM(w, r, formulaOf(st))
@@ -1666,7 +1667,7 @@ function ExerciseHistory({ exId }) {
   const placeOn = places.some(p => p.key === place) ? place : ''
   const st = useMemo(() => onlyPlace(full, exId, placeOn), [full, exId, placeOn])
   const ex = exOr(exId)
-  const h = useMemo(() => exerciseHistory(st, exId), [st.workouts, exId, st.volumeWarmups])
+  const h = useMemo(() => exerciseHistory(st, exId), [st.workouts, exId, st.volumeWarmups, st.recordSince])
   const [curve, setCurve] = useState('top')
   // Against body weight, as in Stats: the estimated 1RM (body weight included for bodyweight and
   // assisted work) as a % of the body weight then. Only for rep work, and only once two sessions
@@ -1688,8 +1689,9 @@ function ExerciseHistory({ exId }) {
   const onRel = curve === 'bodyweight' && canRel
   const onE1 = !onRel && curve === 'e1rm' && h.e1rmPoints.length > 0
   const unit = h.metric === 'weight' ? st.unit : h.metric === 'reps' ? t('reps') : h.metric === 'sec' ? 's' : h.metric === 'm' ? 'm' : t('min')
-  const e1Best = useMemo(() => Math.max(0, ...h.e1rmPoints.map(p => p.y)), [h])
-  const relBest = useMemo(() => Math.max(0, ...rel.map(p => p.y)), [rel])
+  const e1Best = Math.max(0, ...h.e1rmPoints.filter(p => inRecordPeriod(st, p)).map(p => p.y))
+  const relBest = Math.max(0, ...rel.filter(p => inRecordPeriod(st, p)).map(p => p.y))
+  const best = onRel ? relBest : onE1 ? e1Best : h.best
   const curveOpts = []
   if (h.e1rmPoints.length > 0 && h.metric === 'weight') curveOpts.push({ value: 'top', label: t('Top set') }, { value: 'e1rm', label: t('Est. 1RM') })
   if (canRel) {
@@ -1726,23 +1728,29 @@ function ExerciseHistory({ exId }) {
     <div className="chart" style={{ marginTop: 8 }}>
       <LineChart points={onRel ? rel : onE1 ? h.e1rmPoints : h.points} h={140} unit={onRel ? '% BW' : onE1 ? st.unit : unit} color="var(--blue)" />
     </div>
-    <div className="small row" style={{ margin: '6px 0 4px', gap: 5 }}>
+    {best > 0 && <div className="small row" style={{ margin: '6px 0 4px', gap: 5 }}>
       <Icon name="trophy" style={{ fontSize: 14, color: 'var(--gold-ink)' }} />
-      {t('Best:')} <b className="accent">{onRel ? fmtNum(relBest) + ' % BW' : fmtNum(onE1 ? e1Best : h.best) + ' ' + (onE1 ? st.unit : unit)}</b>
-    </div>
+      {t('Best:')} <b className="accent">{fmtNum(best)} {onRel ? '% BW' : onE1 ? st.unit : unit}</b>
+    </div>}
     {onRel && <div className="small dim">{relTop ? t('Heaviest set as a share of body weight, per workout') : t('Estimated 1RM as a share of body weight, per workout')}</div>}
     {repTable.length > 0 && <RepRecords rows={repTable} unit={st.unit} assisted={isAssisted(exId)} />}
     <FormVideosSection exId={exId} />
     <h4 className="sec">{h.sessions.length < h.total ? t('Last {0} sessions', h.sessions.length) : t('Sessions')}</h4>
     <div className="list">
-      {h.sessions.map(s => <div key={s.id} className="item" style={{ alignItems: 'flex-start' }}>
-        <div className="grow">
-          <div className="tt">{fmtDate(s.d, true)} {s.pr && <span className="pr"><Icon name="trophy" />PR</span>}</div>
-          <div className="ss">{(recs => s.sets.map((x, j) => <Fragment key={j}>{j > 0 && '  ·  '}{setLabel(exId, x, s.target, speedUnitOf(st))}{recs[j]?.length > 0 && <RecordBadge kinds={recs[j]} assisted={isAssisted(exId)} />}</Fragment>))(recsOf(s))}</div>
-          {tail(s) && <div className="small dim" style={{ marginTop: 3 }}>{tail(s)}</div>}
+      {h.sessions.map(s => {
+        const recs = recsOf(s)
+        // The session badge summarizes the same records as its set trophies. Keep the
+        // metric-based marker for modes without set records and when they are turned off.
+        const pr = liveRecordsOn(st) && s.mode === 'reps' ? recs.some(kinds => kinds.length > 0) : s.pr
+        return <div key={s.id} className="item" style={{ alignItems: 'flex-start' }}>
+          <div className="grow">
+            <div className="tt">{fmtDate(s.d, true)} {pr && <span className="pr"><Icon name="trophy" />PR</span>}</div>
+            <div className="ss">{s.sets.map((x, j) => <Fragment key={j}>{j > 0 && '  ·  '}{setLabel(exId, x, s.target, speedUnitOf(st))}{recs[j]?.length > 0 && <RecordBadge kinds={recs[j]} assisted={isAssisted(exId)} />}</Fragment>)}</div>
+            {tail(s) && <div className="small dim" style={{ marginTop: 3 }}>{tail(s)}</div>}
+          </div>
+          {s.value != null && s.value > 0 && <b className="accent nocap" style={{ whiteSpace: 'nowrap' }}>{fmtNum(s.value)} {unit}</b>}
         </div>
-        {s.value != null && s.value > 0 && <b className="accent nocap" style={{ whiteSpace: 'nowrap' }}>{fmtNum(s.value)} {unit}</b>}
-      </div>)}
+      })}
     </div>
   </>
 }
@@ -2403,7 +2411,7 @@ const backoffOffered = (c, mode, ex, bw) => mode === 'reps' && !bw && !isAssiste
 
 // Double and triple progression both climb a rep range (`repsMin`..`reps`), so the sheet keeps it
 // normalised for either.
-const climbsRange = policy => policy === 'double' || policy === 'steady' || policy === 'triple'
+const climbsRange = policy => policy === 'double' || policy === 'steady' || policy === 'forecast' || policy === 'triple'
 // Triple progression's set ceiling while it is being edited: never below the starting sets.
 const setsMaxOf = c => Math.max(Math.max(1, Math.round(c.sets) || 1), Math.min(MAX_TRIPLE_SETS, Math.round(c.setsMax) || 0))
 
@@ -2412,7 +2420,7 @@ function ProgressionFields({ ex, mode, c, setC, routine, unit, perSide, bw, fall
   // reps and then sets on its own (the rep ceiling below), and has no load to finish the cycle
   // with, so it is not offered there.
   // Undulating days and shorter rests move a load too, so the same holds for them.
-  const LOADED_ONLY = ['triple', 'undulating', 'density']
+  const LOADED_ONLY = ['triple', 'undulating', 'density', 'forecast']
   const options = (POLICIES_FOR[mode] || ['off']).filter(p => !LOADED_ONLY.includes(p) || !bw || c.weight > 0 || c.prog === p)
   if (options.length < 2) return null
   const inherited = policyFor({ id: ex.id }, routine, mode, fallback)
@@ -2432,8 +2440,8 @@ function ProgressionFields({ ex, mode, c, setC, routine, unit, perSide, bw, fall
     ? backoffWeights(c.weight, Math.max(1, Math.round(c.sets) || 1), inc).map(fmtNum).join(' → ') + ' ' + unit
     : ''
   const stride = mode === 'reps' && perSide ? 2 : 1
-  const range = climbsRange(active) ? normalizeRepRange(c.reps, c.repsMin, stride) : null
-  const epleyEligible = mode === 'reps' && !isBw({ ...c, id: ex.id }) && (active === 'linear' || climbsRange(active))
+  const range = climbsRange(active) ? progressionRepRange(active, c, stride) : null
+  const epleyEligible = mode === 'reps' && !isBw({ ...c, id: ex.id }) && (active === 'linear' || (active !== 'forecast' && climbsRange(active)))
   // What is typed is shown as typed, 0 for an emptied field included: shown as the default 90
   // instead, the field could not be emptied to type a new percentage.
   const deloadPercent = Math.round((c.deloadFactor != null && Number.isFinite(Number(c.deloadFactor)) ? Number(c.deloadFactor) : 0.9) * 100)
@@ -2447,7 +2455,7 @@ function ProgressionFields({ ex, mode, c, setC, routine, unit, perSide, bw, fall
     // Triple progression opens with room for two more sets, the usual 3 to 5.
     if (picked === 'triple' && !(next.setsMax > 0)) next.setsMax = Math.min(MAX_TRIPLE_SETS, Math.max(1, Math.round(next.sets) || 1) + 2)
     return climbsRange(picked)
-      ? { ...next, ...normalizeRepRange(next.reps, next.repsMin, stride) }
+      ? { ...next, ...progressionRepRange(picked, next, stride) }
       : next
   })
   return <>
@@ -2477,10 +2485,12 @@ function ProgressionFields({ ex, mode, c, setC, routine, unit, perSide, bw, fall
             "1" was pulled above the lower bound first). Save and the engine normalise anyway. */}
         <Stepper label={t('Reps from')} value={c.repsMin ?? range.repsMin} step={stride} decimal={false}
           onChange={v => setC(x => ({ ...x, repsMin: v }))} />
-        <Stepper label={t('Reps up to')} value={c.reps ?? range.reps} step={stride} decimal={false}
+        <Stepper label={t('Reps up to')} value={active === 'forecast' && c.repsMin == null ? range.reps : c.reps ?? range.reps} step={stride} decimal={false}
           onChange={v => setC(x => ({ ...x, reps: v }))} />
       </>}
       {/* Where triple progression stops adding sets; the Sets above are where it starts. */}
+      {active === 'forecast' && <Stepper label={t('Target RIR')} value={forecastRirOf(c)} step={1} min={0} max={5} decimal={false}
+        onChange={v => setC(x => ({ ...x, forecastRir: v }))} />}
       {active === 'triple' && <Stepper label={t('Sets up to')} value={c.setsMax ?? setsMaxOf(c)} step={1} decimal={false}
         onChange={v => setC(x => ({ ...x, setsMax: v }))} />}
       {epleyEligible && <Stepper label={t('Deload 1RM (%)')} value={deloadPercent} step={5} min={50} max={95} decimal={false}
@@ -2625,8 +2635,9 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     // A session's target carries the meaning of its dumbbell weight as a stamp (lib/dumbbells.js);
     // one that only repeats the exercise's own default is not the slot's choice, so it is not kept.
     if (cfg.dbLoad != null && dbLoadOf(cfg.dbLoad) === dbLoadFor(st, ex.id)) delete cfg.dbLoad
-    return climbsRange(policyFor({ ...cfg, id: ex.id }, routine, modeOf({ ...cfg, id: ex.id }), profileRule(st)))
-      ? { ...cfg, ...normalizeRepRange(cfg.reps, cfg.repsMin, isPerSide(cfg) ? 2 : 1) }
+    const policy = policyFor({ ...cfg, id: ex.id }, routine, modeOf({ ...cfg, id: ex.id }), profileRule(st))
+    return climbsRange(policy)
+      ? { ...cfg, ...progressionRepRange(policy, cfg, isPerSide(cfg) ? 2 : 1) }
       : cfg
   })
   // Cardio keeps its own duration+speed form; the reps/time choice (issue #16) is offered for
@@ -2664,8 +2675,9 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     const { sets: _sets, ...rest } = x
     const crossing = (m === 'cardio') !== (modeOf({ ...x, id: ex.id }) === 'cardio')
     const next = { ...defaultConfig(ex.id, m, S()), ...(crossing ? rest : x), mode: m }
-    return m === 'reps' && climbsRange(policyFor({ ...next, id: ex.id }, routine, 'reps', profileRule(st)))
-      ? { ...next, ...normalizeRepRange(next.reps, next.repsMin, isPerSide(next) ? 2 : 1) }
+    const policy = policyFor({ ...next, id: ex.id }, routine, 'reps', profileRule(st))
+    return m === 'reps' && climbsRange(policy)
+      ? { ...next, ...progressionRepRange(policy, next, isPerSide(next) ? 2 : 1) }
       : next
   })
   // Back in the profile's unit, a number shown and left alone kept exactly as it was stored.
@@ -2679,9 +2691,10 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     const prog = {}
     if (c.prog) prog.prog = c.prog
     if (c.inc > 0) prog.inc = c.inc
+    if (mode === 'reps' && activePolicy === 'forecast' && forecastRirOf(c) > 0) prog.forecastRir = forecastRirOf(c)
     // Epley deloading is configurable per occurrence, but the default stays omitted so older
     // plans retain their compact shape and keep the existing 90% behaviour.
-    if (mode === 'reps' && !bw && (activePolicy === 'linear' || climbsRange(activePolicy))) {
+    if (mode === 'reps' && !bw && (activePolicy === 'linear' || (activePolicy !== 'forecast' && climbsRange(activePolicy)))) {
       const deloadFactor = Math.max(0.5, Math.min(0.95, Number(c.deloadFactor) || 0.9))
       if (deloadFactor !== 0.9) prog.deloadFactor = deloadFactor
     }
@@ -2754,7 +2767,7 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
       let reps = perSide ? Math.ceil(typed / stride) * stride : typed
       let range = null
       if (ranged) {
-        range = normalizeRepRange(reps, c.repsMin, stride)
+        range = progressionRepRange(activePolicy, { ...c, reps }, stride)
         reps = range.reps
       }
       // The bands each set starts with (lib/bands.js), only on a band exercise and only when picked.
@@ -3574,7 +3587,7 @@ function WorkoutDateEdit({ w, onDone, close }) {
     // It keeps its length, so the end it would have is what has to be in the past.
     if (endsInFuture(date, time, durationMinOf(w))) { toast(t('That’s still in the future. Try an earlier start.')); return }
     update(s => {
-      const next = moveWorkout(s.workouts, w, date, time)
+      const next = moveWorkout(s.workouts, w, date, time, Date.now(), s.recordSince)
       if (next) s.workouts = next
     })
     close()
@@ -3702,7 +3715,7 @@ function WorkoutDetail({ w, close }) {
     // (.tap-main), and the picture is its own button above it for the exercise's details.
     return <div key={i} className="row wd-ex tap-host" style={{ alignItems: 'flex-start' }}>
       {ex && <button type="button" className="wd-thumb" aria-label={nameIn(exerciseNameText(ex), t('Details'))} aria-haspopup="dialog" onClick={() => exerciseDetailSheet(ex)}><Thumb ex={ex} /></button>}
-      <button type="button" className="grow item-open tap-main" aria-haspopup="dialog" onClick={() => exerciseHistorySheet(e.id)}><span className={`tt ${exerciseNameClass(ex)}`} style={{ fontWeight: 600 }}>{nameOf(e)} {w.prs && w.prs.includes(e.id) && <span className="pr"><Icon name="trophy" />PR</span>}</span>
+      <button type="button" className="grow item-open tap-main" aria-haspopup="dialog" onClick={() => exerciseHistorySheet(e.id)}><span className={`tt ${exerciseNameClass(ex)}`} style={{ fontWeight: 600 }}>{nameOf(e)} {inRecordPeriod(st, w) && w.prs?.includes(e.id) && <span className="pr"><Icon name="trophy" />PR</span>}</span>
         {/* An exercise in a unit of its own (#657) reads in it, and says which. */}
         <span className="ss">{detailSets(e)}{exUnitTag(st, e.id)}</span>
         {times[i] > 0 && <span className="small dim" style={{ marginTop: 3 }}>
@@ -3991,7 +4004,7 @@ export function WorkoutRow({ w, onClick, tour }) {
     <div className="grow"><div className="tt">{w.name}</div>
       <div className="ss">{[fmtDate(w.d, true), ...durPart(w.end - w.start), tn('{0} set', '{0} sets', setsDone(w)), fmtVol(sessionVolume(w, st), st.unit)].join(' · ')}</div></div>
     {mediaN > 0 && <span className="wrow-media" title={tn('{0} photo or video', '{0} photos or videos', mediaN)} aria-label={tn('{0} photo or video', '{0} photos or videos', mediaN)}><Icon name="image" />{mediaN}</span>}
-    {w.prs && w.prs.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
+    {inRecordPeriod(st, w) && w.prs?.length > 0 && <span className="pr"><Icon name="trophy" />{w.prs.length} PR</span>}
     <Icon name="chevronRight" className="chev" />
   </div>
 }
@@ -4810,7 +4823,7 @@ function doFinishWorkout({ end: endAt, auto } = {}) {
       stampWorkout(w)
       const replaced = A.backfill.replaceId ? s.workouts.find(x => x.id === A.backfill.replaceId) : null
       const touched = [...new Set([...(replaced?.entries || []), ...w.entries].map(e => e?.id).filter(id => id != null))]
-      s.workouts = rebuildPrHistory(completeBackfill(s.workouts, A, w), touched, w)
+      s.workouts = rebuildPrHistory(completeBackfill(s.workouts, A, w), touched, w, s.recordSince)
       shown = s.workouts.find(x => x === w || (w.id != null && x.id === w.id)) || w
       prs.push(...[...(shown.prs || [])])
     } else {

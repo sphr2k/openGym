@@ -86,7 +86,7 @@ const weekday = d => (typeof d === 'number' ? d : typeof d === 'string' && /^\d$
 // any id an import or an older build ever wrote, and no room for a paragraph.
 export const ID_MAX = 64;
 // The progression engine's policies (frontend/src/lib/progression.js POLICIES, validate.js).
-const POLICIES = ['off', 'linear', 'greyskull', 'double', 'steady', 'triple', 'undulating', 'density', 'ladder', 'time'];
+const POLICIES = ['off', 'linear', 'greyskull', 'double', 'steady', 'forecast', 'triple', 'undulating', 'density', 'ladder', 'time'];
 const ident = v => (typeof v === 'string' ? v.slice(0, ID_MAX) : typeof v === 'number' && Number.isFinite(v) ? v : null);
 const policy = v => (POLICIES.includes(v) ? v : null);
 // A finite number, or a number written as a short string (the app writes numbers, but a
@@ -212,6 +212,7 @@ function cleanEx(e) {
   else if (mode === 'time') { put('sec', e.sec); if (e.weight) put('weight', e.weight); }
   else { put('reps', e.reps); if (e.weight) put('weight', e.weight); }
   if (policy(e.prog)) o.prog = e.prog;
+  if (Number.isInteger(e.forecastRir) && e.forecastRir > 0 && e.forecastRir <= 5) o.forecastRir = e.forecastRir;
   if (e.inc > 0) put('inc', e.inc);
   put('repsMin', e.repsMin);
   // repsMax is the ceiling that turns "+1 rep forever" into "add a set and start over"; without

@@ -208,6 +208,24 @@ describe('sw.js re-registers a rotated push subscription with the page\'s device
     expect(sent[0][1]).toEqual({ subscription: { endpoint: 'https://push.example/e2', keys: { p256dh: 'p2', auth: 'a2' } } })
   })
 
+  it('a resumed page can request its old chunk while fresh navigations use the current shell', async () => {
+    await loadSW()
+    await (await globalThis.caches.open('opengym-rt-evenolder')).put('index.html', new Response('oldest'))
+    const previous = await previousBuild()
+    const chunk = 'https://gym.test/assets/Stats-abcdef12.js'
+    await previous.put(chunk, new Response('old but still needed'))
+    await (await globalThis.caches.open('opengym-rt-incomplete')).put(chunk, new Response('incomplete install'))
+    await (await globalThis.caches.open(CACHE)).put('index.html', new Response('current shell'))
+
+    await fire('activate')
+    expect(await globalThis.caches.keys()).toEqual(['opengym-rt-oldbuild', CACHE])
+    globalThis.fetch = async () => { throw new Error('offline') }
+    const resume = await fire('fetch', { request: { url: chunk, method: 'GET', mode: 'cors' } })
+    expect(await (await resume._res).text()).toBe('old but still needed')
+    const fresh = await fire('fetch', { request: { url: 'https://gym.test/', method: 'GET', mode: 'navigate' } })
+    expect(await (await fresh._res).text()).toBe('current shell')
+  })
+
   it('a new build\'s activate sweeps the old build\'s cache and keeps the device id', async () => {
     await loadSW()
     await previousBuild()

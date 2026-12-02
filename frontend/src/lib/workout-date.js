@@ -1,3 +1,4 @@
+import { inRecordPeriod } from './record-period.js'
 import { workoutRecords } from './tenrm.js'
 // Moving a workout that is already in history to another date or start time.
 //
@@ -46,9 +47,8 @@ export function retimeWorkout(w, iso, time) {
   return moved
 }
 
-// `prs` is written once, at finish, against the all-time best (bestWeightFor) — which reads as
-// chronological only because history normally grows forwards. Once a session moves, a badge it
-// was given may no longer be true.
+// A saved PR is judged against earlier workouts in the record period. Moving a workout can
+// change which workouts it precedes or whether it belongs to that period.
 //
 // The rule is deliberately asymmetric: a move can take a badge away from any session whose
 // claim the new order breaks, but only the session that moved can gain one. Imported and
@@ -58,21 +58,41 @@ export function retimeWorkout(w, iso, time) {
 // correction; handing out new ones is an invention.
 //
 // Only `exerciseIds` are reconsidered — every other badge in history is left exactly as it was.
-export function rebuildPrHistory(workouts, exerciseIds, moved = null) {
+export function rebuildPrHistory(workouts, exerciseIds, moved = null, recordSince, revalidateFrom) {
   const ids = new Set(exerciseIds || [])
   if (!ids.size) return workouts
   const previous = []
+  const period = { recordSince }
   return workouts.map(w => {
+    const eligible = inRecordPeriod(period, w)
+    if (!eligible && w !== moved) return w
     const had = w.prs || []
+    if (w !== moved && ((revalidateFrom && w.d < revalidateFrom) || !had.some(id => ids.has(id)))) {
+      if (eligible) previous.push(w)
+      return w
+    }
     const entries = (w.entries || []).filter(e => ids.has(e.id))
-    const leading = workoutRecords({ workouts: previous }, entries)
-    previous.push(w)
+    const leading = eligible && entries.length ? workoutRecords({ workouts: previous }, entries) : []
+    if (eligible) previous.push(w)
     if (!entries.length) return w
     const kept = leading.filter(id => w === moved || had.includes(id))
     const prs = [...new Set([...had.filter(id => !ids.has(id)), ...kept])]
     if (prs.length === had.length && prs.every((id, i) => id === had[i])) return w
     return { ...w, prs }
   })
+}
+
+// When the comparison period expands, older workouts can invalidate badges awarded in the
+// narrower period. Leave the older claims alone and stamp only workouts whose badges changed.
+export function setRecordSince(S, date, now = Date.now()) {
+  const prior = S.recordSince
+  if (prior && (!date || date < prior) && S.workouts?.length) {
+    const ids = new Set(S.workouts.filter(w => w.d >= prior).flatMap(w => w.prs || []))
+    const rebuilt = rebuildPrHistory(S.workouts, ids, null, date, prior)
+    S.workouts = rebuilt.map((w, index) => w === S.workouts[index] ? w : stampWorkout(w, now))
+  }
+  if (date) S.recordSince = date
+  else delete S.recordSince
 }
 
 // The history after a workout has been moved: the old copy is gone, the moved one sits where
@@ -82,13 +102,13 @@ export function rebuildPrHistory(workouts, exerciseIds, moved = null) {
 // The moved workout carries the time of the move (stampWorkout): a conflict with a copy that
 // still holds it where it was keeps the version edited last, not whichever copy is newer as a
 // whole — a phone that logged a weigh-in since would otherwise put it back.
-export function moveWorkout(workouts, ref, iso, time, now = Date.now()) {
+export function moveWorkout(workouts, ref, iso, time, now = Date.now(), recordSince) {
   const list = Array.isArray(workouts) ? workouts : []
   const current = list.find(w => sameWorkout(w, ref))
   if (!current) return null
   const moved = stampWorkout(retimeWorkout(current, iso, time), now)
   const filed = insertChronological(list.filter(w => w !== current), moved)
-  return rebuildPrHistory(filed, (current.entries || []).map(e => e.id), moved)
+  return rebuildPrHistory(filed, (current.entries || []).map(e => e.id), moved, recordSince)
 }
 
 // The longest a session can be said to have run: a day. Past that it is a typo (99999 read as

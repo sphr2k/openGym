@@ -39,7 +39,7 @@ test("cf staging guards all assets, keeps account and profile DO namespaces, and
   assert.deepEqual(regular.env.MEDIA,{type:"r2",name:"opengym-media"});
   for(const key of ["ACCOUNTS","PROFILES"]){
     assert.equal(stage.env[key].type,"durable-object");
-    assert.equal(stage.env[key].worker,stage.name);
+    assert.equal(stage.env[key].worker,"opengym");
     assert.equal(regular.env[key].worker,regular.name);
   }
   assert.equal(stage.env.ACCOUNTS.exportName,"AccountDO");
@@ -86,4 +86,24 @@ test("cross-origin browser attempts to redeem a pairing code are denied",async()
   }),env,{});
   assert.equal(response.status,403);
   assert.equal((await response.json()).code,"origin-mismatch");
+});
+
+test("production preserves the existing personal account, profile and media identities",()=>{
+  const production=cfConfig({mode:"production",isPreview:false}).worker;
+  const legacy=cfConfig({mode:"staging",isPreview:false}).worker;
+  assert.deepEqual(production,legacy);
+  assert.equal(production.assets.runWorkerFirst,true);
+  assert.equal(production.env.MCP_HOSTNAME.value,"opengym-mcp.janw.eu");
+});
+
+test("canonical mode uses the existing Passkey domain and personal storage", () => {
+  const canonical = cfConfig({mode:"canonical",isPreview:false}).worker;
+  assert.equal(canonical.name, "opengym");
+  assert.equal(canonical.workersDev, false);
+  assert.equal(canonical.previewUrls, false);
+  assert.equal(canonical.env.APP_ORIGIN.value, "https://opengym.janwerner.de");
+  assert.equal(canonical.env.RP_ID.value, "opengym.janwerner.de");
+  assert.equal(canonical.env.ACCOUNTS.worker, canonical.name);
+  assert.equal(canonical.env.PROFILES.worker, canonical.name);
+  assert.equal(canonical.env.MEDIA.name, "opengym-cloudflare-staging-media");
 });

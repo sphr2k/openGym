@@ -1,3 +1,4 @@
+import { recordHistory } from './record-period.js'
 import { isAssisted } from './exercises.js'
 import { isSideSet } from './workout-model.js'
 import { entriesForExercise, metricRowsForEntry, workoutAt } from './history.js'
@@ -191,7 +192,7 @@ export function is1RMRecord(S, exId, entry, formula = formulaOf(S)) {
   const now = bestSetOf(entry, formula)
   if (!now) return null
   // Held against history read the way this session logged its weight (lib/dumbbells.js).
-  const prev = best1RM(S, exId, formula, entryDbLoad(entry))
+  const prev = best1RM(recordHistory(S), exId, formula, entryDbLoad(entry))
   return !prev || now.est > prev.est ? { ...now, prev: prev ? prev.est : 0 } : null
 }
 

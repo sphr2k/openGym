@@ -2,8 +2,8 @@
    fresh network-first, media (img/gif) cache-first in a cache of its own. A home-screen app
    reopened without a network comes back from here with the same bundle it last ran; the state
    itself lives in localStorage. `CACHE` carries the build hash (vite.config.js rewrites it), so
-   every deploy is a new worker with its own cache and the previous build's files are dropped on
-   activate; the media cache (`MEDIA`) is kept across builds. */
+   every deploy is a new worker with its own cache. Keep the previous build's code for pages
+   that are still running it; the media cache (`MEDIA`) is kept across builds. */
 const CACHE = 'opengym-rt-__BUILD__'
 // Where the page leaves this browser's push device id (lib/push.js shareDeviceId) for the
 // pushsubscriptionchange handler below, which has no localStorage to read it from. Not a build
@@ -41,6 +41,9 @@ const isMediaPath = p => p.includes('/exercise-media/') || p.includes('/img/') |
 const LAZY = '__LAZY__'
 const lazyAssets = () => { try { const a = JSON.parse(LAZY); return Array.isArray(a) ? a : [] } catch { return [] } }
 
+// A SPA fallback can return HTML with status 200 for a removed JavaScript chunk.
+const isCodeResponse = res => res?.ok && !res.redirected && !/text\/html/i.test(res.headers?.get('content-type') || '')
+
 // What the shell needs to boot without a network: index.html plus every script/style/icon it
 // references. Read from the served index.html so the list follows the build, not a hand-kept
 // manifest that would go stale the first time a chunk is renamed.
@@ -70,7 +73,7 @@ async function precache() {
   // the install would report success and then sweep the build that still worked.
   await Promise.all(code.map(async u => {
     const r = await fetch(u, { cache: 'no-cache' }).catch(e => { throw new Error('precache: ' + u + ' — ' + (e?.message || e)) })
-    if (!r.ok || r.redirected) throw new Error('precache: ' + u + ' ' + r.status + (r.redirected ? ' redirected' : ''))
+    if (!isCodeResponse(r)) throw new Error('precache: ' + u + ' ' + r.status + (r.redirected ? ' redirected' : ''))
     await c.put(u, r)
   }))
   await Promise.all(refs.filter(u => !code.includes(u)).map(u => c.add(u).catch(() => {})))
@@ -79,7 +82,7 @@ async function precache() {
   await Promise.all(lazyAssets().filter(u => !code.includes(u)).map(async u => {
     try {
       const r = await fetch(u, { cache: 'no-cache' })
-      if (r.ok && !r.redirected) await c.put(u, r)
+      if (isCodeResponse(r)) await c.put(u, r)
     } catch { /* fetched on demand instead */ }
   }))
   // The shell goes in last, so activate's guard — an index.html in THIS build's cache — means the
@@ -92,19 +95,24 @@ self.addEventListener('install', e => {
 })
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    // The previous build's files are what a reopen without a network comes back from, so they go
-    // only once this build's shell is really in its own cache. An install that never got the
-    // shell used to take them anyway, and the app opened on the browser's error page until the
-    // next load with a network.
+    // An incomplete install must keep the last app shell usable.
     const c = await caches.open(CACHE)
     if (await c.match('index.html')) {
-      // DEVICE_CACHE holds this browser's device id (the push re-register below needs it): not a
-      // build, so an update never sweeps it.
-      const old = (await caches.keys()).filter(k => k !== CACHE && k !== MEDIA && k !== DEVICE_CACHE)
-      // A build from before MEDIA existed kept its media in its own cache: move it across first,
-      // so the first update to this worker does not cost what the device already had offline.
+      const old = (await caches.keys()).filter(k => k !== CACHE && k.startsWith('opengym-rt-'))
+      // A resumed Home Screen page can still request a lazy chunk from the previous build.
+      // CacheStorage lists caches in creation order; keep at most one complete predecessor.
+      let previous = null
+      for (const name of [...old].reverse()) {
+        const candidate = await caches.open(name)
+        if (!await candidate.match('index.html')) continue
+        if ((await candidate.keys()).some(request => isHashedAsset(new URL(request.url || request, location.origin).pathname))) {
+          previous = name
+          break
+        }
+      }
+      // Migrate media from legacy build caches before sweeping them.
       await Promise.all(old.map(k => adoptMedia(k).catch(() => {})))
-      await Promise.all(old.map(k => caches.delete(k)))
+      await Promise.all(old.filter(k => k !== previous).map(k => caches.delete(k)))
       await trimMedia().catch(() => {})
     }
     await self.clients.claim()
@@ -260,7 +268,7 @@ const isHashedAsset = p => /\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css)$/.test(
 const cacheFirst = e => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => {
   // Only a real answer is kept: an auth proxy's login page would otherwise stand in for the chunk
   // for the rest of this build.
-  if (res.ok && !res.redirected) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
+  if (isCodeResponse(res)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
   return res
 }))
 
@@ -290,13 +298,18 @@ self.addEventListener('fetch', e => {
   // abort used, does not exist before iOS 16: the handler threw before it answered at all, the
   // cache fallback with it). A request the cache cannot answer keeps waiting for the network, as
   // it always did; and the network's answer, whenever it comes, still refreshes the cache.
-  const fromCache = () => caches.match(e.request, { ignoreSearch: true }).then(hit =>
-    hit || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined))
+  // A new navigation must open the current shell. A previous document is only useful
+  // to answer its own immutable asset URLs, never as the HTML for a fresh launch.
+  const fromCache = async () => {
+    if (e.request.mode !== 'navigate') return caches.match(e.request, { ignoreSearch: true })
+    const current = await caches.open(CACHE)
+    return await current.match(e.request, { ignoreSearch: true }) || current.match('index.html')
+  }
   e.respondWith(new Promise(resolve => {
     const slow = setTimeout(() => fromCache().then(hit => { if (hit) resolve(hit) }, () => {}), NET_WAIT_MS)
     fetch(e.request).then(res => {
       clearTimeout(slow)
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
+      if (res.ok && !res.redirected) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
       resolve(res)
     }, () => {
       clearTimeout(slow)

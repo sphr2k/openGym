@@ -1,3 +1,4 @@
+import { inRecordPeriod, recordHistory } from '../lib/record-period.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { scrollToTop } from '../lib/scroll-top.js'
 import { useNavigate } from 'react-router-dom'
@@ -574,7 +575,7 @@ export default function Stats() {
   // What the Body weight view measures the lift by: 'e1rm' (default) or the heaviest set.
   const [relBasis, setRelBasis] = useState('e1rm')
   // Exercise progress over a date range (issue #511), All by default. Only the chart follows it:
-  // "Best:" and the recent sessions under it stay all-time.
+  // "Best:" follows the record period and the recent sessions use the full log.
   const [exRange, setExRange] = useState(0)
   const exFrom = useMemo(() => rangeStart(exRange), [exRange])
   const inExRange = p => p.t >= exFrom
@@ -714,7 +715,7 @@ export default function Stats() {
           // Weighted work on an assistance machine reads the other way: the smallest load is the
           // best (issue #232). Reps, duration and speed are always "more is better".
           const better = curMode === 'reps' && !repsOnly ? betterWeight(curEx, exBest || mx, mx) : Math.max(exBest, mx)
-          exBest = exBest > 0 ? better : mx
+          if (inRecordPeriod(S, w)) exBest = exBest > 0 ? better : mx
         }
       }
     })
@@ -731,7 +732,7 @@ export default function Stats() {
     [XS, curEx, curMode],
   )
   const e1ChartPts = useMemo(() => e1Pts.filter(p => p.t >= exFrom).map(p => ({ t: p.t, y: p.y, d: p.d })), [e1Pts, exFrom])
-  const e1Best = curEx && curMode === 'reps' ? best1RM(XS, curEx) : null
+  const e1Best = curEx && curMode === 'reps' ? best1RM(recordHistory(XS), curEx) : null
   const showE1 = e1Pts.length > 0
   // Effort on this exercise, per session. It rides on the top-set curve as well as having a
   // curve of its own, because the two only mean something together: the same weight moved
@@ -746,7 +747,7 @@ export default function Stats() {
     [xw, curEx, curMode, XS.unit],
   )
   const showMax = maxPts.length > 0
-  const maxBest = showMax ? Math.max(...maxPts.map(p => p.y)) : 0
+  const maxBest = showMax ? Math.max(0, ...maxPts.filter(p => inRecordPeriod(S, p)).map(p => p.y)) : 0
   const maxChartPts = useMemo(() => maxPts.filter(p => p.t >= exFrom), [maxPts, exFrom])
   // Per set (issue #145): one line per set number, to see which set you drop off on — often not
   // the last. Offered once two sessions are logged and one of them has two sets or more.
@@ -793,6 +794,7 @@ export default function Stats() {
   const canRelTop = relTop.length >= 2 && relTop.some(p => Math.abs(p.y - relTop[0].y) > 1e-9)
   const relUsed = relBasis === 'top' ? (canRelTop ? 'top' : 'e1rm') : (canRelE1 ? 'e1rm' : 'top')
   const relPts = relUsed === 'top' ? relTop : relE1
+  const relBest = Math.max(0, ...relPts.filter(p => inRecordPeriod(S, p)).map(p => p.y * 100))
   const relChartPts = useMemo(() => relPts.filter(p => p.t >= exFrom).map(p => ({
     t: p.t, y: p.y * 100, d: p.d,
     note: (relUsed === 'e1rm' ? t('Est. 1RM') + ' ' : '') + fmtNum(p.load) + ' ' + XS.unit + ' @ ' + fmtNum(p.bw) + ' ' + XS.unit,
@@ -1003,9 +1005,11 @@ export default function Stats() {
         {exLegend && <ChartLegend className="ex-legend" items={perSetChart.ns.map(n => ({ key: n, mark: 'dot', color: SET_COLORS[n - 1], label: t('Set {0}', n) }))} />}
         <div className="small ex-cap">
           <span className="dim">{onSets ? (perSet.metric === 'reps' ? t('Reps in each working set, one line per set number') : t('Estimated 1RM of each working set, one line per set number')) : onRel ? (relUsed === 'top' ? t('Heaviest set as a share of body weight, per workout') : t('Estimated 1RM as a share of body weight, per workout')) : onMax ? t('Most reps in a Max set per workout') : onEff ? t('Average effort per workout') : onE1 ? t('Estimated 1RM per workout') : curCardio ? t('Top speed per workout') : curTimed ? t('Longest hold per workout') : repsOnly ? t('Most reps in a set per workout') : t('Best set weight per workout')}</span>
-          {onRel ? <> · {t('Best:')}{' '}<b>{fmtNum(Math.max(0, ...relPts.map(p => p.y * 100)))} % BW</b></>
-            : onMax ? <> · {t('Best:')}{' '}<b>{maxBest} {t('reps')}</b></>
-            : onEff || onSets ? '' : <> · {t('Best:')}{' '}<b>{fmtNum(onE1 ? e1Best.est : exBest)} {onE1 ? XS.unit : exUnit}</b></>}
+          {!onEff && !onSets && (() => {
+            const best = onRel ? relBest : onMax ? maxBest : onE1 ? e1Best?.est : exBest
+            const unit = onRel ? '% BW' : onMax ? t('reps') : onE1 ? XS.unit : exUnit
+            return best > 0 && <> · {t('Best:')}{' '}<b>{fmtNum(best)} {unit}</b></>
+          })()}
         </div>
         {onRel && !rangeTooShort && (() => {
           const inRange = relPts.filter(p => p.t >= exFrom)
@@ -1019,7 +1023,7 @@ export default function Stats() {
           {perSet.drop && perSet.hidden > 0 ? ' · ' : ''}
           {perSet.hidden > 0 && t('Only the first {0} sets are drawn.', perSet.ns.length)}
         </div>}
-        {onE1 && <div className="small dim ex-note">
+        {onE1 && e1Best && <div className="small dim ex-note">
           {t('Best estimate from {0} on {1}. An estimate, not a tested max.', isoRun(fmtNum(e1Best.w) + ' ' + XS.unit + ' × ' + e1Best.r), fmtDate(e1Best.d, true))}
         </div>}
         {!onEff && !onE1 && !onMax && !onSets && !onRel && showEff && <div className="small dim ex-note">

@@ -3538,6 +3538,16 @@ describe('the reference line: last time or best set', () => {
     expect(mocks.S.logRef).toBe('last')
   })
 
+  it('keeps older workouts in the reference while excluding their best loads after a cutoff', async () => {
+    await mount([exercise('plain-bench', [false], { rid: 'B' })], 0, {
+      workouts: history,
+      recordSince: '2026-08-24',
+      exWeights: { 'plain-bench': { w: 80, d: '2026-08-10' } },
+    })
+    expect(line().textContent).toMatch(/^Last time \(.+\): 80×5$/)
+    expect(container.textContent).toContain('Best: 60 kg')
+  })
+
   // #363: how long ago, counted from the session's own day; the date stays in the title and name.
   it('says how long ago, counted from the day the session is logged on', async () => {
     await mount([exercise('plain-bench', [false], { rid: 'A' })], 0, { workouts: history, active: { d: '2026-08-29' } })
@@ -4006,3 +4016,71 @@ describe('a set\'s own form video (v1.4.4)', () => {
   })
 })
 
+
+
+describe('RIR default and estimated 10RM', () => {
+  it('logs RIR 0 when ticking new work and shows its estimated 10RM', async () => {
+    await mount([exercise('0025', [false, false], {
+      sets: Array.from({ length: 2 }, () => ({ w: 60, r: 8, done: false })),
+    })], 0, { effort: 'rir', defaultRir: true })
+    const row = mocks.S.active.entries[0].sets[0]
+    const estimate = row.w * (30 + row.r) / 40
+    await toggleSet(0)
+    expect(mocks.S.active.entries[0].sets[0].rir).toBe(0)
+    await act(async () => { root.render(React.createElement(Workout)) })
+    expect(container.textContent).toContain('≈ 10RM')
+    expect(container.textContent).toContain(String(estimate))
+  })
+  it('allows switching off the default and keeps explicit ratings', async () => {
+    await mount([exercise('plain-bench', [false, false])], 0, { effort: 'rir', defaultRir: false })
+    await toggleSet(0)
+    expect(mocks.S.active.entries[0].sets[0].rir).toBeUndefined()
+  })
+})
+
+describe('set-adaptive progression in a running workout', () => {
+  const row = () => exercise('2661', [false, false, false], {
+    target: { mode: 'reps', sets: 3, reps: 10, weight: 91, inc: 7, forecastRir: 1 },
+    planned: { sets: 3, reps: 12, repsMin: 10 },
+    plan: { policy: 'forecast', kind: 'hold', why: ['Same weight, aim for {0} reps this time.', 10] },
+    sets: Array.from({ length: 3 }, () => ({ w: 91, r: 10, done: false })),
+  })
+  const advice = () => container.querySelector('button[aria-label*="Apply suggestion"]')
+  const sets = () => mocks.S.active.entries[0].sets
+  const rate = async (i, value) => {
+    await click(buttonNamed(`Set ${i}: RIR`))
+    await act(async () => { mocks.effortPickerSheet.mock.calls.at(-1)[2](value) })
+    await rerender()
+  }
+
+  it('uses the manually chosen start and adapts only the next set after each rating', async () => {
+    await mount([row()], 0, { effort: 'rir', defaultRir: true })
+    expect(container.querySelector('.planline, .progline')).toBeNull()
+    expect(advice()).toBeNull()
+    await click(buttonNamed('Set 1: Weight (kg): Decrease'))
+    await rate(1, 2)
+    expect(advice().textContent).toMatch(/Apply .*84 kg.*11/)
+    expect(advice().getAttribute('aria-label')).toMatch(/RIR 2.*84 kg.*11/)
+    await click(advice())
+    expect(sets().map(s => [s.w, s.r, s.done])).toEqual([[84, 10, true], [84, 11, false], [84, 10, false]])
+    await rerender()
+    expect(advice()).toBeNull()
+    await click(buttonNamed('Set 2: Reps: Decrease'))
+    await rate(2, 0)
+    expect(advice().getAttribute('aria-label')).toMatch(/RIR 0.*77 kg.*10/)
+    await click(advice())
+    expect(sets().map(s => [s.w, s.r, s.rir, s.done])).toEqual([
+      [84, 10, 2, true], [84, 10, 0, true], [77, 10, undefined, false],
+    ])
+  })
+
+  it('keeps unrated adaptive sets blank even with the automatic zero enabled', async () => {
+    await mount([row()], 0, { effort: 'rir', defaultRir: true })
+    await toggleSet(0)
+    await rerender()
+    expect(sets()[0].rir).toBeUndefined()
+    expect(advice()).toBeNull()
+    await rate(1, 0)
+    expect(advice().getAttribute('aria-label')).toMatch(/RIR 0.*84 kg.*10/)
+  })
+})

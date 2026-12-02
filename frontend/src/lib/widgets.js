@@ -1,3 +1,4 @@
+import { inRecordPeriod, recordHistory } from './record-period.js'
 // The phone app's Home Screen and Lock Screen widgets, the page's side. Native: on the iPhone
 // ios/App/App/WidgetBridgePlugin.swift writes what this builds to the App Group, and the widget
 // extension in ios/App/OpenGymWidgets reads it; on Android WidgetBridgePlugin.java keeps it in
@@ -90,7 +91,7 @@ function dayOf (S, iso, today) {
 
 // The newest workout with a PR in it, and that lift's best weight there.
 function lastPrOf (S) {
-  const ws = (S.workouts || []).filter(w => w && Array.isArray(w.prs) && w.prs.length)
+  const ws = (S.workouts || []).filter(w => w && inRecordPeriod(S, w) && Array.isArray(w.prs) && w.prs.length)
   if (!ws.length) return null
   const w = ws.reduce((a, b) => ((b.d || '') > (a.d || '') || ((b.d || '') === (a.d || '') && (b.end || 0) > (a.end || 0)) ? b : a))
   const id = w.prs[0]
@@ -157,9 +158,10 @@ function nextOf (days, today) {
 
 // PRs this calendar month, and the last one.
 function recordsOf (S, today) {
+  const history = recordHistory(S)
   const month = today.slice(0, 7)
   let n = 0
-  for (const w of S.workouts) if (w && typeof w.d === 'string' && w.d.startsWith(month) && Array.isArray(w.prs)) n += w.prs.length
+  for (const w of history.workouts) if (w && typeof w.d === 'string' && w.d.startsWith(month) && Array.isArray(w.prs)) n += w.prs.length
   return { month: n, monthLine: tn('{0} PR this month', '{0} PRs this month', n), last: lastPrOf(S) }
 }
 

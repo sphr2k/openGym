@@ -210,4 +210,15 @@ describe('service worker offline cold-launch (issue #274)', () => {
     await settle()
     expect(await cache.match('https://gym.example/assets/sheets-ficOiT8i.js')).toBeUndefined()
   })
+  it('does not cache an HTML fallback under a hashed JavaScript URL', async () => {
+    const { listeners, cache } = loadServiceWorker({ fetchImpl: () => Promise.resolve(new Response(
+      '<html>app shell</html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }
+    )) })
+    const e = makeFetchEvent('https://gym.example/assets/Stats-Be9GntYl.js', 'cors')
+    listeners.fetch(e)
+    await e.response
+    await settle()
+    expect(await cache.match(e.request)).toBeUndefined()
+  })
+
 })

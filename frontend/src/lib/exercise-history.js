@@ -1,3 +1,4 @@
+import { inRecordPeriod } from './record-period.js'
 import { metricEntriesForExercise, metricRowsForEntry, bestWeightForEntry, completedRepsOf, modeOf, workoutAt, countsWarmups } from './history.js'
 import { completedVolumeOf, isWarmupRow } from './workout-model.js'
 import { bestSetOf } from './onerm.js'
@@ -72,9 +73,8 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
     const value = same ? valueOf({ en, rows }) : null
     const e1rm = m === 'reps' ? (bestSetOf(en)?.est ?? null) : null
     const t = workoutAt(w)
-    // "PR" goes on the session that first reached the all-time best, not on every session
-    // that later matched it — one marker says where the record was set.
-    if (value != null && (metric === 'weight' ? beatsWeight(exId, value, best) : value > best)) { best = value; prId = w.id }
+    // Mark the first session to reach the best in the record period.
+    if (value != null && inRecordPeriod(S, w) && (metric === 'weight' ? beatsWeight(exId, value, best) : value > best)) { best = value; prId = w.id }
     if (value != null && value > 0) points.push({ t, d: w.d, y: value, e1rm })
     if (e1rm != null) e1rmPoints.push({ t, d: w.d, y: e1rm })
     sessions.push({
@@ -88,13 +88,13 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
 
   return {
     mode, metric, best, prId, total: sessions.length,
-    sessions: sessions.slice(-limit).reverse().map(s => ({ ...s, pr: s.id === prId })),
+    sessions: sessions.slice(-limit).reverse().map(s => ({ ...s, pr: prId != null && s.id === prId })),
     points, e1rmPoints,
   }
 }
 
 /**
- * The best set ever logged of an exercise, for the "Best set" reference on the workout card
+ * The best set in the record period for an exercise, for the "Best set" reference on the workout card
  * (#173) — the answer to "last time was a bad day, what can I actually do". It is the heaviest
  * completed work set, and of equally heavy ones the one with the most reps: the same "heaviest"
  * the Best chip and a PR mean, which on an assistance machine is the least help. A timed exercise
@@ -126,6 +126,7 @@ export function bestSetFor(S, exId, mode = modeOf({ id: exId }), as) {
   // in the array; within one session the set logged first keeps it.
   let best = null
   for (const stored of S?.workouts || []) {
+    if (!inRecordPeriod(S, stored)) continue
     const w = as ? workoutAs(stored, exId, as) : stored
     let t = null
     for (const en of w.entries || []) {

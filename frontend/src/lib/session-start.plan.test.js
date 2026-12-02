@@ -144,6 +144,7 @@ describe('a planned session opens at the plan\'s reps', () => {
         st.workouts.push({ id: 'p', d: '2026-09-01', entries: [{ id: BENCH, target: priorTarget, sets: [{ w: 50, r: 15, done: true }, { w: 50, r: 15, done: true }] }] })
         const [e] = start(st, ['A'])
         if (prog === 'double') expect(reps(e).every(r => r >= 8 && r <= 10)).toBe(true)
+        else if (prog === 'forecast') expect(reps(e)).toEqual([12, 12])
         else expect(reps(e)).toEqual([10, 10])
       })
     }
@@ -337,4 +338,26 @@ describe('"Your last session" for an exercise with progression off', () => {
     const [e] = start(st, ['A'])
     expect(work(e).map(s => [s.w, s.r])).toEqual([[50, 10], [50, 10]])
   })
+})
+
+it('opens the next Full Body workout with the set targets from the logged reverse fly and lat pulldown', () => {
+  const fly = '11254'
+  const pulldown = '2291'
+  const st = state([{ id: 'A', name: 'Full Body', prog: 'off', ex: [
+    { id: fly, mode: 'reps', sets: 3, reps: 10, weight: 6 },
+    { id: pulldown, mode: 'reps', sets: 3, reps: 10, weight: 64 },
+  ] }])
+  const first = [[6, 18], [6, 16], [6, 14], [71, 10], [57, 15], [57, 15]]
+  const latest = [[6, 18, 1], [6, 9, 0], [6, 11, 0], [64, 13], [64, 12], [64, 7]]
+  for (const session of [first, latest]) {
+    let i = 0
+    train(st, ['A'], () => {
+      const [w, r, rir] = session[i++]
+      return { w, r, rir }
+    })
+  }
+  st.routines[0].prog = 'forecast'
+  const [f, l] = start(st, ['A'])
+  expect(work(f).map(s => [s.w, s.r])).toEqual([[6, 18], [6, 10], [6, 11]])
+  expect(work(l).map(s => [s.w, s.r])).toEqual([[64, 13], [64, 12], [64, 8]])
 })

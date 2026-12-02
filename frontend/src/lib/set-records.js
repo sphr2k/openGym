@@ -1,3 +1,4 @@
+import { inRecordPeriod, recordHistory } from './record-period.js'
 // Records on the set itself (gm-live, 1.4.5): the trophy a set earns the moment it is ticked, the
 // same mark on that set in History and on the day's workout, the "how close am I" line before a
 // set, and the rep-record table of an exercise's history.
@@ -59,9 +60,10 @@ export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA }
   if (!Array.isArray(ws) || exId == null) return emptyBaseline(exId)
   let byKey = cache.get(ws)
   if (!byKey) { byKey = new Map(); cache.set(ws, byKey) }
-  const key = exId + '|' + as + '|' + formula
+  const key = JSON.stringify([exId, as, formula, H.recordSince])
   if (byKey.has(key)) return byKey.get(key)
-  const view = historyAs(H, exId, as)
+  const history = recordHistory(H)
+  const view = historyAs(history, exId, as)
   const points = []
   for (const w of view.workouts || []) {
     for (const en of w.entries || []) if (en?.id === exId) points.push(...doneSets(en))
@@ -70,8 +72,8 @@ export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA }
   const base = {
     exId, assisted,
     any: points.length > 0,
-    weight: bestWeightFor(H, exId, as),
-    e1rm: assisted ? 0 : (best1RM(H, exId, formula, as)?.est || 0),
+    weight: bestWeightFor(history, exId, as),
+    e1rm: assisted ? 0 : (best1RM(history, exId, formula, as)?.est || 0),
     volume: assisted ? 0 : Math.max(0, ...points.map(p => p.w * p.r)),
     points,
   }
@@ -163,6 +165,7 @@ export function entryRecords(entry, base, formula = DEFAULT_FORMULA) {
  * workouts before it, never a later one, so an old record keeps its trophy after it was beaten.
  */
 export function savedEntryRecords(S, w, entry, { as = 'as', formula = DEFAULT_FORMULA } = {}) {
+  if (!inRecordPeriod(S, w)) return []
   const at = workoutAt(w)
   const before = (S?.workouts || []).filter(x => x && x !== w && (w?.id == null || x.id !== w.id) && workoutAt(x) < at)
   return entryRecords(entry, recordBaseline(beforeView(S, before), entry.id, { as, formula }), formula)
@@ -223,7 +226,8 @@ export function repFactor(r, formula = DEFAULT_FORMULA) {
  * nothing is "possible" (it has no 1RM).
  */
 export function repRecordTable(S, exId, { as = 'as', formula = DEFAULT_FORMULA, max = REP_CAP } = {}) {
-  const view = historyAs(S, exId, as)
+  const history = recordHistory(S)
+  const view = historyAs(history, exId, as)
   const assisted = isAssisted(exId)
   const sets = []
   for (const w of view?.workouts || []) {
@@ -233,7 +237,7 @@ export function repRecordTable(S, exId, { as = 'as', formula = DEFAULT_FORMULA, 
     }
   }
   if (!sets.length) return []
-  const e1rm = assisted ? 0 : (best1RM(S, exId, formula, as)?.est || 0)
+  const e1rm = assisted ? 0 : (best1RM(history, exId, formula, as)?.est || 0)
   const rows = []
   for (let r = 1; r <= max; r++) {
     let best = null

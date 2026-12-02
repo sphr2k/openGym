@@ -48,3 +48,13 @@ describe('the progression step on bodyweight work (#583)', () => {
     expect(hasStep(render(useUI.getState().sheets.at(-1)))).toBe(true)
   })
 })
+
+it('saves the load forecast with its default rep range and the selected target RIR', () => {
+  const onSave = vi.fn()
+  exConfigSheet(EXIDX['0025'], { sets: 3, reps: 10, weight: 60, mode: 'reps', prog: 'forecast', forecastRir: 2, inc: 2.5 }, onSave)
+  const host = render(useUI.getState().sheets.at(-1))
+  expect(host.textContent).toContain('Target RIR')
+  expect(host.textContent).not.toContain('Deload 1RM')
+  act(() => save(host).click())
+  expect(onSave.mock.calls[0][0]).toMatchObject({ prog: 'forecast', reps: 12, repsMin: 10, forecastRir: 2, inc: 2.5 })
+})

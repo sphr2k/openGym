@@ -1,12 +1,11 @@
+import { recordHistory } from './record-period.js'
 import { workoutRecords } from './tenrm.js'
 // The persisted boundary for a finished session. Keep this pure so compatibility tests can
 // exercise the exact shape the UI writes without mounting React or mutating store state.
 import { stopAt, pauseSpans, pausedBetween } from './workout-pause.js'
 import { bestWeightForEntry, bestWeightFor, cleanupSg } from './history.js'
-import { hasCompletedWork, isSideSet, isWarmupRow } from './workout-model.js'
-import { beatsWeight, betterWeight } from './exercises.js'
-import { is1RMRecord } from './onerm.js'
-import { entryDbLoad } from './dumbbells.js'
+import { hasCompletedWork, isSideSet } from './workout-model.js'
+import { beatsWeight } from './exercises.js'
 import { cleanBrand } from './gym-split.js'
 
 // planSec is live-session bookkeeping: a hold displaced before it finished puts its plan aside so
@@ -100,12 +99,12 @@ export function sessionEnd(active, now = Date.now(), gap = FORGOTTEN_GAP_MS) {
 // load in the history before it (on an assistance machine, less help), read the way this session
 // logs a dumbbell weight (lib/dumbbells.js). Kept here so the live mark and the summary can never
 // disagree about what counts.
-export const isWeightPr = (H, exId, w, as = 'as') => beatsWeight(exId, Number(w) || 0, bestWeightFor(H, exId, as))
+export const isWeightPr = (H, exId, w, as = 'as') => beatsWeight(exId, Number(w) || 0, bestWeightFor(recordHistory(H), exId, as))
 
-// `prs`: the exercises whose top load is a PR. `e1prs`: a heavier estimate without a heavier top
-// set (same weight, more reps), reported apart so it can't be read as a load PR.
-export function sessionPrs(H, entries) {
-  return { prs: workoutRecords(H, entries), e1prs: [] }
+// Primary PRs use the same estimated 10RM as the set label and historical rebuild.
+// Keep the return shape for the summary; separate 1RM charts remain upstream's.
+export function sessionPrs(H, entries, workout = H?.active) {
+  return { prs: workoutRecords(H, entries, workout), e1prs: [] }
 }
 
 // `brandFor(exId)`: the machine brand an exercise kept per gym was done on (#988, lib/gym-split.js),

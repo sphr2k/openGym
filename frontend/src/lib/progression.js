@@ -19,6 +19,8 @@
 import { modeOf, repStep, rerampWarmups, isBw, isPerSide, entryExcluded, entryRoutineId, lastAcrossRoutines } from './history.js'
 import { EXIDX, isAssisted, isLoadedEq, defaultIncrement } from './exercises.js'
 import { isWarmupRow, isSideSet, syncSideAggregate, makeSideSet } from './workout-model.js'
+import { rirOf } from './effort.js'
+import { progressionRepRange, forecastRirOf, nextAdaptiveSet as adaptiveSet } from './adaptive-progression.js'
 import { normalizeRepRange } from './rep-range.js'
 import { nextRung } from './ladders.js'
 import { gymSplitView } from './gym-split.js'
@@ -26,11 +28,11 @@ import { isPyramid } from './pyramid.js'
 import { backoffAt } from './backoff.js'
 import { ownedWeightsFor, ownedKindFor, ownedUp, ownedDeload, ownedAround } from './dumbbells.js'
 
-export const POLICIES = ['off', 'linear', 'greyskull', 'double', 'steady', 'triple', 'undulating', 'density', 'ladder', 'time']
+export const POLICIES = ['off', 'linear', 'greyskull', 'double', 'steady', 'forecast', 'triple', 'undulating', 'density', 'ladder', 'time']
 
 // Which policies can sensibly drive which logging mode.
 export const POLICIES_FOR = {
-  reps: ['off', 'linear', 'greyskull', 'double', 'steady', 'triple', 'undulating', 'density', 'ladder'],
+  reps: ['off', 'linear', 'greyskull', 'double', 'steady', 'forecast', 'triple', 'undulating', 'density', 'ladder'],
   time: ['off', 'time'],
   cardio: ['off']
 }
@@ -42,6 +44,7 @@ export const POLICY_NAME = {
   double: 'Double progression',
   triple: 'Triple progression',
   steady: 'Steady double progression',
+  forecast: 'Set-adaptive progression',
   undulating: 'Undulating days',
   density: 'Shorter rests',
   ladder: 'Skill ladder',
@@ -54,6 +57,7 @@ export const POLICY_DESC = {
   double: 'Work up through a rep range at the same weight. Reach the top of the range in every set and the weight goes up, reps back to the bottom.',
   triple: 'Reps climb to the top of the range, then a set is added, up to your most sets. All of them at the top and the weight goes up, back to your first sets and reps.',
   steady: 'Work up a rep range one rep at a time. Every set has to hit the target before it moves, and at the top of the range the weight goes up.',
+  forecast: 'Adjust the next set based on the reps and effort you just logged.',
   undulating: 'Each session rotates: a medium day at your reps, a heavy day with fewer, a light day with more. The weights come from your estimated max, so they climb as you get stronger.',
   density: 'Same weight, a bit less rest each time every set is clean. At your shortest rest the weight goes up and the rest starts over.',
   ladder: 'For bodyweight skills. One more rep each clean session up to the top of the range, then the next, harder variation of the ladder, back at the bottom.',
@@ -396,15 +400,15 @@ export function readSession(entry, fallback) {
  * plan it was built from (`planned`), so the caller can tell a borrowed or outdated baseline.
  * "Last time means → Any workout" (#770) reads the whole history as one line, routine or not.
  */
-export function sessionsFor(S, exId, fallback, rid) {
+export function sessionsFor(S, exId, fallback, rid, includeWorkSets = false) {
   if (rid && !lastAcrossRoutines(S)) {
-    const own = sessionsIn(S, exId, fallback, rid)
+    const own = sessionsIn(S, exId, fallback, rid, includeWorkSets)
     if (own.length) return own
   }
-  return sessionsIn(S, exId, fallback, null)
+  return sessionsIn(S, exId, fallback, null, includeWorkSets)
 }
 
-function sessionsIn(S, exId, fallback, rid) {
+function sessionsIn(S, exId, fallback, rid, includeWorkSets) {
   const out = []
   ;(S.workouts || []).forEach(w => {
     const entry = (w.entries || []).find(e => e && e.id === exId && (!rid || entryRoutineId(w, e) === rid))
@@ -417,7 +421,14 @@ function sessionsIn(S, exId, fallback, rid) {
     if (entryExcluded(w, entry)) return
     if (!entry.sets.some(s => s.done && !isWarmupRow(s))) return
     const slot = entryRoutineId(w, entry)
-    out.push({ d: w.d, ...(slot ? { rid: slot } : {}), ...(entry.planned ? { planned: entry.planned } : {}), ...readSession(entry, fallback) })
+    const session = readSession(entry, fallback)
+    if (includeWorkSets) {
+      session.workSets = entry.sets.filter(s => !isWarmupRow(s)).slice(0, fallback.sets || 1)
+      // Imported sessions can mix loads even when they did not save a plan.
+      const mix = mixedWorkLoads(session.workSets, session.target)
+      Object.assign(session, mix, { weight: mix.workingWeight })
+    }
+    out.push({ d: w.d, ...(slot ? { rid: slot } : {}), ...(entry.planned ? { planned: entry.planned } : {}), ...session })
   })
   return out
 }
@@ -559,6 +570,83 @@ export function densityRestOf(S, cfg) {
  * planned sessions from the last session, in which case the rows keep last time's (see
  * startsFromLast in session-start.js).
  */
+export { progressionRepRange, forecastRirOf, usesAdaptiveProgression } from './adaptive-progression.js'
+
+export function nextAdaptiveSet(S, entry) {
+  return adaptiveSet(S, entry, { stepWeight, maxLoadJumpPct: MAX_AUTO_LOAD_JUMP_PCT })
+}
+
+function forecastPrescription(cfg, sessions, { policy, unit, inc, owned, harder, topped, toppedOut }) {
+  const last = sessions.at(-1)
+  const weight = last.weight
+  const { reps: top, repsMin: bottom } = progressionRepRange(policy, cfg, repStep(cfg))
+  const count = Math.max(1, cfg.sets || 1)
+  if (!(weight > 0) || isBw(cfg) || isAssisted(cfg) || isPerSide(cfg) || cfg.backoff || (cfg.intensifier?.type && cfg.intensifier.type !== 'straight') || isPyramid(cfg)) {
+    return { policy, kind: 'hold', why: ['The load forecast needs straight sets with an external load.'] }
+  }
+  const targetRir = forecastRirOf(cfg)
+  const inModel = reps => reps >= 6 && reps <= 15
+  const targetFitsModel = inModel(bottom + targetRir) && inModel(top + targetRir)
+  const effectiveReps = set => {
+    const rir = Number(rirOf(set) ?? 0)
+    return rir >= 0 ? Number(set.r) + rir : NaN
+  }
+  let weakest = -1
+  const rows = Array.from({ length: count }, (_, i) => {
+    const set = last.workSets[i]
+    const logged = Number(set?.w)
+    const achieved = Number(set?.r)
+    if (!set?.done || !(logged > 0 && achieved > 0)) return { weight, reps: bottom }
+    if (!last.mixedLoads && (weakest < 0 || achieved < Number(last.workSets[weakest].r))) weakest = i
+    return { weight: logged, reps: achieved }
+  })
+  const hold = why => ({
+    policy, kind: 'hold', weight, reps: Math.min(...rows.map(row => row.reps)),
+    rowReps: rows.map(row => row.reps), rowWeights: rows.map(row => row.weight), why
+  })
+  const latest = sessions.slice(-2)
+  const confirmed = latest.filter(session => session.workSets.length === count &&
+    (!session.target.sets || Number(session.target.sets) === count) &&
+    !session.target.backoffStep && (!session.target.intensifier?.type || session.target.intensifier.type === 'straight') &&
+    session.workSets.every(s => s.done && !isSideSet(s) && Math.abs(Number(s.w) - weight) < 0.001 && Number(s.r) >= top)
+  )
+  if (confirmed.length < 2) {
+    if (weakest >= 0 && rows[weakest].reps < top && last.workSets.length === count &&
+        last.workSets.every(set => set.done && Number(set.r) > 0)) rows[weakest].reps++
+    if (rows.some(row => row.weight !== weight)) {
+      const target = rows.map(row => row.weight + ' ' + unit + ' × ' + row.reps).join(' / ')
+      return hold(['Next working sets: {0}.', target])
+    }
+    const targets = rows.map(row => row.reps)
+    const target = targets.every(reps => reps === targets[0]) ? targets[0] : targets.join(' / ')
+    return hold(['Same weight, aim for {0} reps this time.', target])
+  }
+  if (topped(weight)) return toppedOut(weight, { reps: Math.min(...rows.map(row => row.reps)),
+    rowReps: rows.map(row => row.reps) })
+  if (!(owned || cfg.inc > 0)) return hold(['Set the actual equipment increment before raising the weight.'])
+  const next = harder(weight, inc)
+  if (!(next > weight)) return toppedOut(weight, { rowReps: rows.map(row => row.reps) })
+  if (!targetFitsModel) {
+    return hold(['Rep target confirmed twice. You can try {0} {1} manually.', next, unit])
+  }
+  const effective = confirmed.flatMap(session => session.workSets.map(effectiveReps))
+  if (!effective.every(inModel)) {
+    return hold(['The logged sets are outside the reliable range for the load forecast.'])
+  }
+  const baseline = weight * (30 + Math.min(...effective)) / 40
+  const expected = 40 * baseline / next - 30 - targetRir
+  if (expected + 1e-9 < bottom) {
+    // A large increment may need more than the usual upper bound. Build reps at the
+    // current weight only while the next step can be supported inside the model.
+    const needed = (next / weight) * (30 + bottom + targetRir) - 30
+    if (weakest >= 0 && needed <= 15 && effectiveReps(last.workSets[weakest]) + 1 <= 15) rows[weakest].reps++
+    return hold(['The next weight is forecast below {0} reps. Keep the current weight.', bottom])
+  }
+  return { policy, kind: 'up', weight: next, reps: bottom, why: [
+    'Rep target confirmed twice. The next weight is forecast to reach {0} reps.', bottom
+  ] }
+}
+
 export function nextPrescription(S, cfg, routine) {
   // An exercise kept per gym (#988, lib/gym-split.js) progresses from this gym's (or brand's)
   // sessions only: 15 kg on one cable stack says nothing about the next weight on another.
@@ -606,7 +694,8 @@ export function nextPrescription(S, cfg, routine) {
 
   // The routine's own sessions of this exercise, or the exercise's whole history when the
   // routine has none yet (issue #216) — see sessionsFor.
-  const sessions = sessionsFor(S, cfg.id, cfg, routine?.id).filter(s => s.mode === mode)
+  const forecast = policy === 'forecast'
+  const sessions = sessionsFor(S, cfg.id, cfg, routine?.id, forecast).filter(s => s.mode === mode)
   const last = sessions[sessions.length - 1]
   // Triple progression starts a cycle at the base sets and the bottom of the range, so its first
   // session does too; the weight is still the plan's.
@@ -623,6 +712,7 @@ export function nextPrescription(S, cfg, routine) {
     if (out) return out
   }
   if (!last) {
+    if (forecast) return { policy, kind: 'first', reps: progressionRepRange(policy, cfg, repStep(cfg)).repsMin, why: ['Nothing logged yet, so this session sets the baseline.'] }
     if (steady) return { policy, kind: 'first', reps: rangeS.repsMin, rowReps: Array(Math.max(1, cfg.sets || 1)).fill(rangeS.repsMin), why: ['Nothing logged yet, so this session sets the baseline.'] }
     if (triple) return { policy, kind: 'first', reps: range3.repsMin, sets: sets3.setsMin, rowReps: startRows(range3.repsMin), why: ['Nothing logged yet, so this session sets the baseline.'] }
     return { policy, kind: 'first', why: ['Nothing logged yet, so this session sets the baseline.'] }
@@ -660,8 +750,8 @@ export function nextPrescription(S, cfg, routine) {
       const aim = set ? range3.repsMin : Math.min(range3.reps, Math.max(range3.repsMin, last.low + repStep(cfg)))
       return { policy, kind: 'hold', ...held, reps: aim, sets: sets3.setsMin, rowReps: startRows(aim), why }
     }
-    if (policy === 'double' || steady) {
-      const range = normalizeRepRange(cfg.reps || last.goal || 10, cfg.repsMin, repStep(cfg))
+    if (policy === 'double' || steady || forecast) {
+      const range = progressionRepRange(policy, { ...cfg, reps: cfg.reps || last.goal || 10 }, repStep(cfg))
       // A new weight starts at the bottom of the range, the way a raise does: the reps managed
       // were managed at another load.
       const aim = set ? range.repsMin : Math.min(range.reps, Math.max(range.repsMin, last.low + repStep(cfg)))
@@ -673,6 +763,8 @@ export function nextPrescription(S, cfg, routine) {
   // A mixed-load session cannot establish that its heaviest experimental set
   // is the new baseline for *all* prescribed sets. Keep the most frequently
   // performed load instead; do not count this ambiguous session as a stall.
+  if (forecast) return forecastPrescription(cfg, sessions, { policy, unit, inc, owned, harder, topped, toppedOut })
+
   if (mode === 'reps' && last.mixedLoads) return {
     policy, kind: 'hold', weight: last.workingWeight,
     ...(triple && Array.isArray(last.target?.rowReps) ? { sets: last.target.rowReps.length, rowReps: last.target.rowReps, reps: last.target.rowReps[0] } : {}),
@@ -1041,7 +1133,7 @@ function undulatingPrescription(S, cfg, { policy, inc, unit, owned, assisted }) 
  */
 export function applyPrescription(sets, p, step = 2.5, floor = 0, assisted = false) {
   // A first session has nothing to prescribe from, except triple progression's start of a cycle.
-  if (!p || p.kind === 'off' || (p.kind === 'first' && !p.rowReps)) return sets
+  if (!p || p.kind === 'off' || (p.kind === 'first' && !p.rowReps && p.policy !== 'forecast')) return sets
   const out = sets.map(s => {
     // Never rewrite a logged set (a ticked warm-up falling through here would be the data-loss
     // the cascade fix removed, two files over). The prescription speaks to the work rows; an
@@ -1097,10 +1189,11 @@ export function applyPrescription(sets, p, step = 2.5, floor = 0, assisted = fal
       if (isWarmupRow(out[i])) continue
       k++
       const r = p.rowReps[k]
+      const w = p.rowWeights?.[k]
       if (out[i].done || !(r > 0)) continue
       out[i] = isSideSet(out[i])
         ? syncSideAggregate({ ...out[i], sides: Object.fromEntries(['L', 'R'].map(side => [side, out[i].sides[side].done ? out[i].sides[side] : { ...out[i].sides[side], r: r / 2 }])) })
-        : { ...out[i], r }
+        : { ...out[i], r, ...(w > 0 ? { w } : {}) }
     }
   }
   // Last, because the work rows now carry their final weight: the warm-up block ramps toward
