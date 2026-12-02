@@ -184,6 +184,7 @@ jobs:
       # The Garmin watch app (frontend/garmin, Monkey C): brackets, strings in every language,
       # keywords used as names, the manifest version. No Connect IQ SDK needed (docs/GARMIN.md).
       - name: Garmin watch app check
+        if: github.repository != 'sphr2k/openGym'
         run: node garmin/check.mjs
         working-directory: frontend
       # The fatigue model must never read higher after a rest day than before it.
@@ -497,7 +498,8 @@ jobs:
   # is the release machine's job (scripts/android/build-release.sh).
   android:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    # The personal Cloudflare fork ships the PWA only.
+    if: github.repository != 'sphr2k/openGym' && needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -590,8 +592,7 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
 
-  # The single required check. Green when every job that ran passed and the others were
-  # skipped because nothing they check changed.
+  # The single required check. Green when every job that ran passed and the others were skipped.
   tests-ok:
     needs: [changes, frontend, api, mcp, catalogue, routines, images, android]
     if: always()
