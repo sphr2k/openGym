@@ -1,3 +1,4 @@
+import { inRecordPeriod, recordHistory } from '../lib/record-period.js'
 import { withDefaultRir } from '../lib/default-rir.js'
 import { historyAs } from '../lib/dumbbells.js'
 import { gymSplitView } from '../lib/gym-split.js'
@@ -53,7 +54,7 @@ import LiveHeartRate from '../components/LiveHeartRate.jsx'
 import LiveCard from '../components/LiveCard.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, Check, NumberField } from '../components/ui.jsx'
-import { defaultIncrement, weightIncrement, stepWeight } from '../lib/progression.js'
+import { defaultIncrement, weightIncrement, stepWeight, progressionRepRange, nextAdaptiveSet, usesAdaptiveProgression } from '../lib/progression.js'
 import { progressionGuidance } from '../lib/progression-copy.js'
 import { rpeAs } from '../lib/programmes.js'
 import { buildPlannedEntry, buildSessionEntry, plannedConfigOf, builtOutOfProgression } from '../lib/session-start.js'
@@ -321,6 +322,8 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   const mode = modeOf({ ...(entry.target || {}), id: entry.id })
   const cardio = mode === 'cardio'
   const timed = mode === 'time'
+  const bandsHere = mode === 'reps' && usesBands(S, entry.id, entry.target)
+  const adaptiveEnabled = !editing && !bandsHere && usesAdaptiveProgression(entry)
   // The history the rows were built from: before the session's day when it is logged into the
   // past (sessionHistory), so "last time", the best set and the Best chip are not from later on.
   const H = sessionHistory(S)
@@ -349,24 +352,27 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // Read in the meaning this session logs a dumbbell weight in (lib/dumbbells.js), so a past
   // "40 total" is not a record a "22 each" set has to beat.
   const meaning = entryDbLoad(entry)
-  const bestHist = bestWeightFor(H, entry.id, meaning)
+  const bestHist = bestWeightFor(recordHistory(H), entry.id, meaning)
   // Records on the set (lib/set-records.js): the trophy on a set the moment it is ticked, and the
   // quiet line before the next one saying how close it is. Rep work only, and not while a saved
   // workout is being corrected: its records are History's to show.
-  const recBase = mode === 'reps' && !editing && (liveRecordsOn(S) || recordHintsOn(S)) ? recordBaseline(H, entry.id, { as: meaning, formula: formulaOf(S) }) : null
+  const recBase = mode === 'reps' && !editing && inRecordPeriod(S, S.active) && (liveRecordsOn(S) || recordHintsOn(S)) ? recordBaseline(H, entry.id, { as: meaning, formula: formulaOf(S) }) : null
   const recs = recBase && liveRecordsOn(S) ? entryRecords(entry, recBase, formulaOf(S)) : null
   const hintAt = recBase && recordHintsOn(S) ? entry.sets.findIndex(x => !x.done && !isWarmupRow(x)) : -1
   const hint = hintAt >= 0 ? (() => {
     const row = entry.sets[hintAt]
     // A per-side row is planned as one load for both sides: its first open side speaks for it.
     const side = isSideSet(row) ? (!row.sides.L.done ? row.sides.L : row.sides.R) : row
+    // Record targets can point far beyond what this progression actually prescribed.
+    if (entry.plan?.policy === 'forecast') return null
     return recordHint({ w: side.w, r: side.r }, recBase, formulaOf(S))
   })() : null
   const recordLine = i => <>
     {recs?.[i]?.length > 0 && <RecordMark kinds={recs[i]} assisted={recBase.assisted} />}
     {hint && hintAt === i && <RecordHintLine hint={hint} assisted={recBase.assisted} />}
   </>
-  const bestKept = (H.exWeights[entry.id] || {}).w || 0
+  const keptWeight = H.exWeights[entry.id]
+  const bestKept = inRecordPeriod(H, keptWeight) ? keptWeight?.w || 0 : 0
   const best = cardio ? 0
     : bestHist > 0 && bestKept > 0 ? betterWeight(entry.id, bestHist, bestKept) : Math.max(bestHist, bestKept)
   // What the progression policy decided for this session, and why (issue #17). Computed when
@@ -381,8 +387,12 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // climb, a deload, an added set), or they carry last session's reps ("Your last session").
   // An entry built before plans were stamped, and a freestyle one, has no plan to show.
   const planned = entry.planned && mode !== 'cardio' ? entry.planned : null
+  const shownPlan = planned && mode === 'reps' && plan?.policy === 'forecast'
+    ? { ...planned, ...progressionRepRange('forecast', planned, isPerSide(entry.target) ? 2 : 1) }
+    : planned
   const planLine = (() => {
-    if (!planned) return null
+    if (!shownPlan || adaptiveEnabled) return null
+    const planned = shownPlan
     const today = entry.target || {}
     // A pyramid reads as its targets, as on the routine row: "12 · 8 · 6 · Max · 12", never the
     // set count times the first target (#367). Its rows are the plan; nothing moves them.
@@ -391,7 +401,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     const inPlan = timed
       ? today.sec == null || today.sec === planned.sec
       : today.reps == null || (planned.repsMin > 0 ? today.reps >= planned.repsMin && today.reps <= planned.reps : today.reps === planned.reps)
-    const note = todaySets !== (planned.sets || 1) || !inPlan
+    const note = plan?.policy !== 'forecast' && (todaySets !== (planned.sets || 1) || !inPlan)
       ? t('today {0}', setsRepsOf({ mode, sets: todaySets, reps: today.reps, sec: today.sec, m: today.m }))
       : entry.carried ? t('reps from your last session') : null
     return <div className="small dim planline" style={{ marginBottom: 4 }}>
@@ -443,7 +453,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // R sub-row, each with its own weight/reps/effort and done tick. Warm-ups stay single.
   const perSide = mode === 'reps' && isPerSide(cfg)
   // Resistance bands per set (lib/bands.js): band equipment, or switched on in the exercise's settings.
-  const bandsHere = mode === 'reps' && usesBands(S, entry.id, entry.target)
+  const adaptive = adaptiveEnabled ? nextAdaptiveSet(S, entry) : null
   const loadStep = mode === 'reps' ? weightIncrement(cfg, S.unit) : 2.5
   // With the dumbbells you own listed (issue #376), + and − walk from bell to bell — 9, 11, 13 —
   // instead of along the increment's grid; an off-list weight goes to the nearest bell that way.
@@ -1003,7 +1013,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       <span>{entry.sessionTarget.by ? t('Today’s rows come from {0}. Your routine stays as it is.', entry.sessionTarget.by) : t('Today’s rows were planned for this day. Your routine stays as it is.')}</span></div>}
     {planLine}
     {refLine}
-    {guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}
+    {!adaptiveEnabled && guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}
       aria-label={inEx(t('Open exercise settings'))} onClick={onProgressionSettings}>
       <Icon name={plan.kind === 'up' ? 'arrowUp' : plan.kind === 'deload' || plan.prog?.deload ? 'arrowDown' : plan.kind === 'programme' ? 'calendar' : 'lightbulb'} />
       <span><strong>{t(guidance.policyLabel)}</strong> · {t(...guidance.why)}{guidance.prog?.rpe != null && <> · {t('aim for {0}', (r => `${r.k} ${fmtNum(r.v)}`)(rpeAs(guidance.prog.rpe, effortOf(S))))}</>}</span>
@@ -1036,7 +1046,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           {/* A pyramid's Max set: the reps are what you managed, not a number to hit. */}
           {/* With the record to beat at this set's weight or heavier, from before this session. */}
           {!warm && s.max && <div className="setph">{t('Max: as many reps as you can')}{(() => {
-            const rec = maxRecordAt(H.workouts, entry.id, s.w)
+            const rec = maxRecordAt(recordHistory(H).workouts, entry.id, s.w)
             if (!rec) return null
             return ' · ' + (rec.w > 0 ? tn('Record: {0} rep at {1}', 'Record: {0} reps at {1}', rec.r, fmtNum(rec.w) + ' ' + S.unit) : tn('Record: {0} rep', 'Record: {0} reps', rec.r))
           })()}</div>}
@@ -1065,6 +1075,16 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
             </button>
           </div>}
           {loadLine(String(i))}
+          {adaptive?.index === i && (s.w !== adaptive.weight || s.r !== adaptive.reps) && (() => {
+            const label = t('After RIR {0}: {1} × {2}', fmtNum(adaptive.rir), fmtWeight(adaptive.weight, S.unit), fmtNum(adaptive.reps))
+            return <button type="button" className="setnote-line" title={label} aria-label={inSet(s, i, t('Apply suggestion · {0}', label))}
+              onClick={() => mutSet(i, row => row.done ? row : {
+                ...row, w: adaptive.weight, r: adaptive.reps,
+                ...(row.w !== adaptive.weight ? { weightOrigin: WEIGHT_ORIGIN_MANUAL } : {}),
+              })}>
+              <Icon name="lightbulb" /><span>{t('Apply {0} × {1}', fmtWeight(adaptive.weight, S.unit), fmtNum(adaptive.reps))}</span>
+            </button>
+          })()}
           {/* The bands this set is done with (lib/bands.js, Reddit): "15 × Red + Yellow". */}
           {/* Per-side sets too (TestFlight 11-08): one band choice for the pair, both sides use it. */}
           {!pairTail && bandsHere && <BandChips value={setBandsOf(s)} label={t('Bands for set {0}', setNumOf(s, i))}
@@ -2232,7 +2252,7 @@ function ActiveWorkout() {
   const cheerRecord = (idx, i) => {
     const st = useStore.getState().S
     const e = st.active?.entries?.[idx]
-    if (!e || !liveRecordsOn(st) || modeAt(idx) !== 'reps') return
+    if (!e || !liveRecordsOn(st) || !inRecordPeriod(st, st.active) || modeAt(idx) !== 'reps') return
     const formula = formulaOf(st)
     const kinds = entryRecords(e, recordBaseline(sessionHistory(st), e.id, { as: entryDbLoad(e), formula }), formula)[i] || []
     if (!kinds.length) return
@@ -2259,7 +2279,7 @@ function ActiveWorkout() {
       if (!editing) {
         const row = e.sets[i]
         if (side) row.sides[side] = withDefaultRir(s, e, row, row.sides[side])
-        else e.sets[i] = withDefaultRir(s, e, row)
+        else if (!usesAdaptiveProgression(e) || usesBands(s, e.id, e.target)) e.sets[i] = withDefaultRir(s, e, row)
       }
       checked = e.sets[i].done
       // When the work happened, for the session's end (lib/finish-workout.js sessionEnd).

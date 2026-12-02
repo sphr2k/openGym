@@ -1,3 +1,4 @@
+import { recordHistory } from './record-period.js'
 // The phone app's Home Screen and Lock Screen widgets, the page's side. Native: on the iPhone
 // ios/App/App/WidgetBridgePlugin.swift writes what this builds to the App Group, and the widget
 // extension in ios/App/OpenGymWidgets reads it; on Android WidgetBridgePlugin.java keeps it in
@@ -157,10 +158,11 @@ function nextOf (days, today) {
 
 // PRs this calendar month, and the last one.
 function recordsOf (S, today) {
+  const history = recordHistory(S)
   const month = today.slice(0, 7)
   let n = 0
-  for (const w of S.workouts) if (w && typeof w.d === 'string' && w.d.startsWith(month) && Array.isArray(w.prs)) n += w.prs.length
-  return { month: n, monthLine: tn('{0} PR this month', '{0} PRs this month', n), last: lastPrOf(S) }
+  for (const w of history.workouts) if (w && typeof w.d === 'string' && w.d.startsWith(month) && Array.isArray(w.prs)) n += w.prs.length
+  return { month: n, monthLine: tn('{0} PR this month', '{0} PRs this month', n), last: lastPrOf(history) }
 }
 
 // Volume this week against all of last week, in the profile's unit, counted as Stats counts it.

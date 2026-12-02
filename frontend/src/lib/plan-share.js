@@ -19,7 +19,7 @@ import { deriveSessionName } from './session-merge.js'
 import { isPyramid, normalizePyramid, normalizePyramidRest, normalizePyramidWeight } from './pyramid.js'
 import { isBackoff } from './backoff.js'
 import { dbLoadOf } from './dumbbells.js'
-import { MAX_TRIPLE_SETS } from './progression.js'
+import { forecastRirOf, MAX_TRIPLE_SETS } from './progression.js'
 import { uid, todayISO, DAYN, weekOrder, weekStartOf, exCount, routineCount } from './format.js'
 import { t, exerciseNameFor, exerciseNameClass } from './i18n-core.js'
 import { convertStep, convertWeight } from './units.js'
@@ -125,6 +125,7 @@ function cleanEx(e) {
   // without its rule is just a list of weights.
   if (e.prog) o.prog = e.prog
   if (e.inc > 0) o.inc = e.inc
+  if (mode === 'reps' && forecastRirOf(e) > 0) o.forecastRir = forecastRirOf(e)
   // Back-off sets step down by that same step; written only when on (lib/backoff.js).
   if (isBackoff(e)) o.backoff = true
   // "Last set to failure" is how the exercise is prescribed too; only when on, never on cardio.

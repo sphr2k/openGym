@@ -1,3 +1,4 @@
+import { inRecordPeriod, recordHistory } from './record-period.js'
 // One estimate for set labels and PRs. Keep full precision until display.
 import { beatsWeight, isAssisted } from './exercises.js'
 import { estimateSet, calibrate } from '../../../shared/strength/e10rm.ts'
@@ -31,7 +32,7 @@ export function best10RM(entry, model = null) {
 }
 
 export function is10RMRecord(state, entry) {
-  const history = historyAs(gymSplitView(state, entry.id), entry.id, entryDbLoad(entry))
+  const history = historyAs(gymSplitView(recordHistory(state), entry.id), entry.id, entryDbLoad(entry))
   const model = calibrate(history?.workouts || [], entry.id)
   const current = best10RM(entry, model)
   if (current == null) return false
@@ -57,9 +58,10 @@ export function isEntryRecord(state, entry) {
         .some(set => set?.done && estimateSet(set)?.range_quality === 'high_rep_extrapolation'))
     if (extrapolated) return false
   }
-  return beatsWeight(entry.id, bestWeightForEntry(entry), bestWeightFor(state, entry.id, entryDbLoad(entry)))
+  return beatsWeight(entry.id, bestWeightForEntry(entry), bestWeightFor(recordHistory(state), entry.id, entryDbLoad(entry)))
 }
 
-export function workoutRecords(state, entries) {
+export function workoutRecords(state, entries, workout = state?.active) {
+  if (!inRecordPeriod(state, workout)) return []
   return [...new Set((entries || []).filter(entry => isEntryRecord(state, entry)).map(entry => entry.id))]
 }
