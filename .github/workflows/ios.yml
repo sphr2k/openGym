@@ -31,6 +31,8 @@ concurrency:
 jobs:
   # Whether a pull request is one for the Mac at all (macOS minutes are the slow queue).
   gate:
+    # The personal Cloudflare fork ships the PWA only.
+    if: github.repository != 'sphr2k/openGym'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
