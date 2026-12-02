@@ -58,7 +58,7 @@ export function retimeWorkout(w, iso, time) {
 // correction; handing out new ones is an invention.
 //
 // Only `exerciseIds` are reconsidered — every other badge in history is left exactly as it was.
-export function rebuildPrHistory(workouts, exerciseIds, moved = null, recordSince) {
+export function rebuildPrHistory(workouts, exerciseIds, moved = null, recordSince, revalidateFrom) {
   const ids = new Set(exerciseIds || [])
   if (!ids.size) return workouts
   const previous = []
@@ -67,8 +67,12 @@ export function rebuildPrHistory(workouts, exerciseIds, moved = null, recordSinc
     const eligible = inRecordPeriod(period, w)
     if (!eligible && w !== moved) return w
     const had = w.prs || []
+    if (w !== moved && ((revalidateFrom && w.d < revalidateFrom) || !had.some(id => ids.has(id)))) {
+      if (eligible) previous.push(w)
+      return w
+    }
     const entries = (w.entries || []).filter(e => ids.has(e.id))
-    const leading = eligible ? workoutRecords({ workouts: previous }, entries) : []
+    const leading = eligible && entries.length ? workoutRecords({ workouts: previous }, entries) : []
     if (eligible) previous.push(w)
     if (!entries.length) return w
     const kept = leading.filter(id => w === moved || had.includes(id))
@@ -76,6 +80,19 @@ export function rebuildPrHistory(workouts, exerciseIds, moved = null, recordSinc
     if (prs.length === had.length && prs.every((id, i) => id === had[i])) return w
     return { ...w, prs }
   })
+}
+
+// When the comparison period expands, older workouts can invalidate badges awarded in the
+// narrower period. Leave the older claims alone and stamp only workouts whose badges changed.
+export function setRecordSince(S, date, now = Date.now()) {
+  const prior = S.recordSince
+  if (prior && (!date || date < prior) && S.workouts?.length) {
+    const ids = new Set(S.workouts.filter(w => w.d >= prior).flatMap(w => w.prs || []))
+    const rebuilt = rebuildPrHistory(S.workouts, ids, null, date, prior)
+    S.workouts = rebuilt.map((w, index) => w === S.workouts[index] ? w : stampWorkout(w, now))
+  }
+  if (date) S.recordSince = date
+  else delete S.recordSince
 }
 
 // The history after a workout has been moved: the old copy is gone, the moved one sits where

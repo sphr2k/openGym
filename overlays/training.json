@@ -680,10 +680,20 @@
       "scope": null,
       "parent": "program",
       "old": [],
-      "text": "import { recordHistory } from './record-period.js'\n",
+      "text": "import { inRecordPeriod, recordHistory } from './record-period.js'\n",
       "leading": true,
       "trailing": true,
       "after": "265c3e43db45d41160bee913"
+    },
+    {
+      "scope": "function_declaration:lastPrOf",
+      "parent": "binary_expression",
+      "old": [
+        "f58a35c4ca5cc10348c35dd2"
+      ],
+      "text": "w && inRecordPeriod(S, w) ",
+      "leading": true,
+      "trailing": true
     },
     {
       "scope": "function_declaration:recordsOf",
@@ -697,14 +707,11 @@
     },
     {
       "scope": "function_declaration:recordsOf",
-      "parent": "statement_block",
+      "parent": "member_expression",
       "old": [
-        "4b4d4874a3d1e0a37e85d26e",
-        "d15988a23e29f15749ca1a93"
+        "63f4a7a4afd0de3a2b192229"
       ],
-      "text": "\n  for (const w of history.workouts) if (w && typeof w.d === 'string' && w.d.startsWith(month) && Array.isArray(w.prs)) n += w.prs.length\n  return { month: n, monthLine: tn('{0} PR this month', '{0} PRs this month', n), last: lastPrOf(history) }\n",
-      "leading": true,
-      "trailing": true
+      "text": "history"
     }
   ],
   "frontend/src/lib/workout-date.js": [
@@ -736,9 +743,19 @@
         "f77cae35417c652607de9c23",
         "478e715b4d73880a49a29b61"
       ],
-      "text": "(workouts, exerciseIds, moved = null, recordSince) {\n  const ids = new Set(exerciseIds || [])\n  if (!ids.size) return workouts\n  const previous = []\n  const period = { recordSince }\n  return workouts.map(w => {\n    const eligible = inRecordPeriod(period, w)\n    if (!eligible && w !== moved) return w\n    const had = w.prs || []\n    const entries = (w.entries || []).filter(e => ids.has(e.id))\n    const leading = eligible ? workoutRecords({ workouts: previous }, entries) : []\n    if (eligible) previous.push(w)\n    if (!entries.length) return w\n    const kept = leading.filter(id => w === moved || had.includes(id))\n    const prs = [...new Set([...had.filter(id => !ids.has(id)), ...kept])]\n    if (prs.length === had.length && prs.every((id, i) => id === had[i])) return w\n    return { ...w, prs }\n  })\n}",
+      "text": "(workouts, exerciseIds, moved = null, recordSince, revalidateFrom) {\n  const ids = new Set(exerciseIds || [])\n  if (!ids.size) return workouts\n  const previous = []\n  const period = { recordSince }\n  return workouts.map(w => {\n    const eligible = inRecordPeriod(period, w)\n    if (!eligible && w !== moved) return w\n    const had = w.prs || []\n    if (w !== moved && ((revalidateFrom && w.d < revalidateFrom) || !had.some(id => ids.has(id)))) {\n      if (eligible) previous.push(w)\n      return w\n    }\n    const entries = (w.entries || []).filter(e => ids.has(e.id))\n    const leading = eligible && entries.length ? workoutRecords({ workouts: previous }, entries) : []\n    if (eligible) previous.push(w)\n    if (!entries.length) return w\n    const kept = leading.filter(id => w === moved || had.includes(id))\n    const prs = [...new Set([...had.filter(id => !ids.has(id)), ...kept])]\n    if (prs.length === had.length && prs.every((id, i) => id === had[i])) return w\n    return { ...w, prs }\n  })\n}",
       "leading": true,
       "trailing": true
+    },
+    {
+      "scope": null,
+      "parent": "program",
+      "old": [],
+      "text": "\n\n// When the comparison period expands, older workouts can invalidate badges awarded in the\n// narrower period. Leave the older claims alone and stamp only workouts whose badges changed.\nexport function setRecordSince(S, date, now = Date.now()) {\n  const prior = S.recordSince\n  if (prior && (!date || date < prior) && S.workouts?.length) {\n    const ids = new Set(S.workouts.filter(w => w.d >= prior).flatMap(w => w.prs || []))\n    const rebuilt = rebuildPrHistory(S.workouts, ids, null, date, prior)\n    S.workouts = rebuilt.map((w, index) => w === S.workouts[index] ? w : stampWorkout(w, now))\n  }\n  if (date) S.recordSince = date\n  else delete S.recordSince\n}\n\n",
+      "leading": true,
+      "trailing": true,
+      "before": "6bb96538d6959d7d4931eab2",
+      "after": "5217af4b367faab94e504dca"
     },
     {
       "scope": "export_statement:moveWorkout",
@@ -1658,10 +1675,20 @@
       "after": "e6345481a0365ad0f9f8a73c"
     },
     {
+      "scope": null,
+      "parent": "program",
+      "old": [],
+      "text": "\nimport { setRecordSince } from '../lib/workout-date.js'\n",
+      "leading": true,
+      "trailing": true,
+      "before": "e6345481a0365ad0f9f8a73c",
+      "after": "0e185f769e732dec16897ddd"
+    },
+    {
       "scope": "export_statement:default",
       "parent": "jsx_element",
       "old": [],
-      "text": "\n        <Row icon=\"calendar\" iconTint=\"var(--yellow)\" title={t('Records start on')}\n          subtitle={t('Only workouts on or after this date count toward personal bests. Your full training history stays available.')}>\n          <DateField compact label={t('Records start on')} value={S.recordSince} max={todayISO()}\n            onChange={date => update(s => { s.recordSince = date })} />\n        </Row>\n        {S.recordSince && <Row title={t('Use all workouts for records')}\n          onClick={() => update(s => { delete s.recordSince })} />}\n        ",
+      "text": "\n        <Row icon=\"calendar\" iconTint=\"var(--yellow)\" title={t('Records start on')}\n          subtitle={t('Only workouts on or after this date count toward personal bests. Your full training history stays available.')}>\n          <DateField compact label={t('Records start on')} value={S.recordSince} max={todayISO()}\n            onChange={date => update(s => setRecordSince(s, date))} />\n        </Row>\n        {S.recordSince && <Row title={t('Use all workouts for records')}\n          onClick={() => update(s => setRecordSince(s, null))} />}\n        ",
       "leading": true,
       "trailing": true,
       "before": "3634f49e8678b7be1939c6c6",
@@ -2097,6 +2124,39 @@
       "trailing": true,
       "before": "50df340836e9e6a98eaec9f3",
       "after": "7014e627eb3ae8ebe28ec384"
+    }
+  ],
+  "frontend/src/lib/workout-date.test.js": [
+    {
+      "scope": "import_statement:'./workout-date.js'",
+      "parent": "named_imports",
+      "old": [],
+      "text": " setRecordSince, ",
+      "leading": true,
+      "trailing": true,
+      "before": "50df340836e9e6a98eaec9f3",
+      "after": "25e01cf1f86d9b93e4ed34c3"
+    },
+    {
+      "scope": null,
+      "parent": "program",
+      "old": [],
+      "text": "\n\ndescribe('setRecordSince', () => {\n  const old = w('old', '2026-01-01', '18:00', 60, [entry('bench', 120)], ['bench'])\n  const restart = w('restart', '2026-02-01', '18:00', 60, [entry('bench', 80)], ['bench'])\n  const later = w('later', '2026-02-10', '18:00', 60, [entry('bench', 130)], ['bench'])\n\n  it.each([null, '2026-01-01'])('revalidates later badges when expanding the cutoff to %s', cutoff => {\n    const S = { workouts: [old, restart, later], recordSince: restart.d }\n    setRecordSince(S, cutoff, 875)\n    expect(S.recordSince).toBe(cutoff || undefined)\n    expect(S.workouts[0]).toBe(old)\n    expect(S.workouts[1]).toMatchObject({ id: restart.id, prs: [], _ts: 875 })\n    expect(S.workouts[1].entries).toBe(restart.entries)\n    expect(S.workouts[2]).toBe(later)\n  })\n\n  it('keeps saved workouts when moving the cutoff later', () => {\n    const workouts = [old, restart, later]\n    const S = { workouts, recordSince: old.d }\n    setRecordSince(S, restart.d)\n    expect(S.recordSince).toBe(restart.d)\n    expect(S.workouts).toBe(workouts)\n  })\n})\n",
+      "leading": true,
+      "trailing": true,
+      "before": "d85f11d2a53f08a13af365cd"
+    }
+  ],
+  "frontend/src/lib/widgets.test.js": [
+    {
+      "scope": "expression_statement:'buildWidgetSnapshot'",
+      "parent": "statement_block",
+      "old": [],
+      "text": "\n\n  it('keeps PRs before the cutoff out of both widget record fields', () => {\n    const old = { id: 'old', d: '2026-10-12', prs: ['0025'], entries: [] }\n    const snap = buildWidgetSnapshot(S({ recordSince: TODAY, workouts: [old] }), { today: TODAY })\n    expect(snap.records).toMatchObject({ month: 0, last: null })\n    expect(snap.lastPR).toBeNull()\n  })\n\n  ",
+      "leading": true,
+      "trailing": true,
+      "before": "648b5751e70c63dd1a4374be",
+      "after": "e7142f85171e15e80b38c4de"
     }
   ]
 }
