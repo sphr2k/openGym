@@ -130,7 +130,7 @@
       "old": [
         "84c4e602ae7fff754717b368"
       ],
-      "text": "async () => {\n    if (e.request.mode !== 'navigate') return caches.match(e.request, { ignoreSearch: true })\n    const current = await caches.open(CACHE)\n    return await current.match(e.request, { ignoreSearch: true }) || current.match('index.html')\n  }"
+      "text": "async () => {\n    if (e.request.mode !== 'navigate') return caches.match(e.request, { ignoreSearch: true })\n    const current = await caches.open(CACHE)\n    return current.match('index.html')\n  }"
     },
     {
       "scope": "expression_statement:'fetch'",
@@ -148,7 +148,7 @@
       "scope": "expression_statement:'service worker offline cold-launch (issue #274)'",
       "parent": "statement_block",
       "old": [],
-      "text": "\n  it('does not cache an HTML fallback under a hashed JavaScript URL', async () => {\n    const { listeners, cache } = loadServiceWorker({ fetchImpl: () => Promise.resolve(new Response(\n      '<html>app shell</html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }\n    )) })\n    const e = makeFetchEvent('https://gym.example/assets/Stats-Be9GntYl.js', 'cors')\n    listeners.fetch(e)\n    await e.response\n    await settle()\n    expect(await cache.match(e.request)).toBeUndefined()\n  })\n\n",
+      "text": "\n  it('does not cache an HTML fallback under a hashed JavaScript URL', async () => {\n    const { listeners, cache } = loadServiceWorker({ fetchImpl: () => Promise.resolve(new Response(\n      '<html>app shell</html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }\n    )) })\n    const e = makeFetchEvent('https://gym.example/assets/Stats-Be9GntYl.js', 'cors')\n    listeners.fetch(e)\n    await e.response\n    await settle()\n    expect(await cache.match(e.request)).toBeUndefined()\n  })\n\n\n\n  it('ignores a poisoned cached JavaScript response and repairs it from the network', async () => {\n    const { listeners, cache } = loadServiceWorker({ fetchImpl: () => Promise.resolve(new Response(\n      'export default 1', { headers: { 'content-type': 'text/javascript' } }\n    )) })\n    const url = 'https://gym.example/assets/index-BWTk-sme.js'\n    await cache.put(url, new Response('<html>old SPA fallback</html>', { headers: { 'content-type': 'text/html' } }))\n    const e = makeFetchEvent(url, 'cors')\n    listeners.fetch(e)\n    expect(await (await e.response).text()).toBe('export default 1')\n    await settle()\n    expect(await (await cache.match(url)).text()).toBe('export default 1')\n  })\n\n  it('never replaces the installed shell with navigation HTML from another deployment', async () => {\n    let online = true\n    let options\n    const { listeners, cache } = loadServiceWorker({ fetchImpl: (req, opts) => {\n      options = opts\n      return online ? Promise.resolve(new Response('new deployment')) : Promise.reject(new Error('offline'))\n    } })\n    const url = 'https://gym.example/'\n    await cache.put('index.html', new Response('installed shell'))\n    await cache.put(url, new Response('stale navigation'))\n    const first = makeFetchEvent(url)\n    listeners.fetch(first)\n    expect(await (await first.response).text()).toBe('new deployment')\n    expect(options).toEqual({ cache: 'no-cache' })\n    await settle()\n    online = false\n    const second = makeFetchEvent(url)\n    listeners.fetch(second)\n    expect(await (await second.response).text()).toBe('installed shell')\n  })\n\n",
       "leading": true,
       "trailing": true,
       "before": "6f65a8e11586a07fadf18aee",
