@@ -1,7 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
-// Production is the existing personal deployment. Its legacy resource names
-// are durable identities, not labels: changing them would create empty storage.
+// Production is the existing personal deployment. Its Worker and Durable Object names
+// identify the existing runtime and SQLite state.
 // Keep `staging` as an alias for existing Workers Builds jobs until updated.
 export default defineConfig(({ mode }) => {
   const production = mode === "production" || mode === "staging";
@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
           RP_ID: bindings.text(new URL(appOrigin).hostname),
         } : {}),
         MEDIA: bindings.r2({
-          name: personal ? "opengym-cloudflare-staging-media" : "opengym-media",
+          name: personal ? "opengym" : "opengym-media",
         }),
         ACCOUNTS: bindings.durableObject({ worker: storageWorker, exportName: "AccountDO" }),
         PROFILES: bindings.durableObject({ worker: storageWorker, exportName: "ProfileDO" }),
