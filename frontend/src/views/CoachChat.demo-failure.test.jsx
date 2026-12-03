@@ -10,7 +10,7 @@ import '../lib/coach-demo.js'
 
 // The demo Coach's failure state, end to end. Every other CoachChat test mocks lib/coach-api.js;
 // this one runs the real thing with DEMO forced on, so the chain under test is exactly what the
-// GitHub Pages build ships: a builder throws inside lib/coach-demo.js's timer → demoStatus()
+// browser-only demo build ships: a builder throws inside lib/coach-demo.js's timer → demoStatus()
 // reports `lastError` → useCoachStatus hands it over on the next poll → the job-ended effect
 // writes an error line into the thread, and the next request is taken rather than 409'd.
 // Before the catch in coach-demo.js the job stayed 'running' for ever and the demo Coach was

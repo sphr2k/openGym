@@ -89,7 +89,7 @@ in the thread; there's no objection, and no request to sit on it indefinitely.
   in the clear. That is the documented trade of running without TLS, not a finding.
 - Scanner output with no working exploit, and `npm audit` findings in build-time
   devDependencies (Vite, Vitest, Capacitor CLI) that never reach a running instance.
-- The demo build on the website and GitHub Pages: it has no backend at all, everything stays in
+- The demo build on the website: it has no backend at all, everything stays in
   that browser.
 - The exercise media as such: stills and animations licensed from Gym visual, served as static
   files by your own instance. How the app handles them is in scope.
