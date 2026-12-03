@@ -265,7 +265,7 @@ const NET_WAIT_MS = 3000
 // the content does, so a copy in this build's cache is the file, and a start serves them from
 // here instead of asking the network about each of them again (40-odd round trips before Home).
 const isHashedAsset = p => /\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css)$/.test(p)
-const cacheFirst = e => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request).then(res => {
+const cacheFirst = e => caches.match(e.request, { ignoreSearch: true }).then(hit => isCodeResponse(hit) ? hit : fetch(e.request).then(res => {
   // Only a real answer is kept: an auth proxy's login page would otherwise stand in for the chunk
   // for the rest of this build.
   if (isCodeResponse(res)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
@@ -303,13 +303,13 @@ self.addEventListener('fetch', e => {
   const fromCache = async () => {
     if (e.request.mode !== 'navigate') return caches.match(e.request, { ignoreSearch: true })
     const current = await caches.open(CACHE)
-    return await current.match(e.request, { ignoreSearch: true }) || current.match('index.html')
+    return current.match('index.html')
   }
   e.respondWith(new Promise(resolve => {
     const slow = setTimeout(() => fromCache().then(hit => { if (hit) resolve(hit) }, () => {}), NET_WAIT_MS)
-    fetch(e.request).then(res => {
+    fetch(e.request, e.request.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(res => {
       clearTimeout(slow)
-      if (res.ok && !res.redirected) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
+      if (e.request.mode !== 'navigate' && res.ok && !res.redirected) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}) }
       resolve(res)
     }, () => {
       clearTimeout(slow)
