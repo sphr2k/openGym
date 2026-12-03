@@ -189,7 +189,6 @@ flowchart LR
   PR[Pull request] --> T["GitHub Actions<br/>test.yml, catalogue.yml, ios.yml"]
   T --> MAIN[main]
   MAIN --> MIR["mirror.yml"] --> GL["GitLab mirror CI<br/>tests, image checks, scans, SBOMs"]
-  MAIN --> PG["pages.yml<br/>demo"]
   REL[Published release] --> DP["docker-publish.yml<br/>GHCR images"]
   RM["Release machine"] --> ART["APK, AAB, IPA<br/>signed locally"]
 ```

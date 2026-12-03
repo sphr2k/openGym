@@ -1,6 +1,6 @@
 // The Coach, in the demo build.
 //
-// The GitHub Pages demo has no backend at all, so there is nothing to run a CLI and nothing
+// The browser-only demo has no backend at all, so there is nothing to run a CLI and nothing
 // to poll. Rather than hide the feature there — it is the most interesting thing the app
 // does — the demo answers the same calls locally with a canned proposal.
 //

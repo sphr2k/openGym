@@ -1,4 +1,4 @@
-// Demo build (VITE_DEMO=1) — what runs on the GitHub Pages deployment.
+// Browser-only demo build (VITE_DEMO=1).
 //
 // Pages can only serve static files, so there is no API: passkey sign-in, per-profile sync
 // and the admin dashboard all need the Node backend and are simply not part of a demo build.
