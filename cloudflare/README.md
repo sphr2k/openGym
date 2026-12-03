@@ -261,12 +261,10 @@ PWA on `opengym` uses its own deployment.
 
 ### Existing resource identities
 
-The `production` mode keeps the historical `staging` names of the app Worker
-and R2 bucket. The existing SQLite Durable Objects on `opengym` hold the
-account data and profile snapshot pointers. `staging` remains a compatibility alias for existing
-build jobs. Renaming these remote resources or changing the browser hostname
-requires a separately authorised migration, including passkey and Access checks;
-changing a name in configuration alone would not move their contents.
+The `production`, `staging` and `canonical` modes bind `MEDIA` to the private
+`opengym` R2 bucket. The SQLite Durable Objects on the `opengym` Worker hold
+account data and profile snapshot pointers. `staging` remains a compatibility
+alias for existing build jobs.
 
 The app hostname serves the PWA and `/api` on the same origin. The MCP hostname
 continues to serve only `/mcp`. Install the app from the browser's home-screen

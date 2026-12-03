@@ -35,7 +35,7 @@ test("cf staging guards all assets, keeps account and profile DO namespaces, and
   assert.equal(stage.name,"opengym-cloudflare-staging");
   assert.equal(regular.name,"opengym-cloudflare");
   assert.deepEqual(regular.assets.runWorkerFirst,["/api/*"]);
-  assert.deepEqual(stage.env.MEDIA,{type:"r2",name:"opengym-cloudflare-staging-media"});
+  assert.deepEqual(stage.env.MEDIA,{type:"r2",name:"opengym"});
   assert.deepEqual(regular.env.MEDIA,{type:"r2",name:"opengym-media"});
   for(const key of ["ACCOUNTS","PROFILES"]){
     assert.equal(stage.env[key].type,"durable-object");
@@ -105,5 +105,5 @@ test("canonical mode uses the existing Passkey domain and personal storage", () 
   assert.equal(canonical.env.RP_ID.value, "opengym.janwerner.de");
   assert.equal(canonical.env.ACCOUNTS.worker, canonical.name);
   assert.equal(canonical.env.PROFILES.worker, canonical.name);
-  assert.equal(canonical.env.MEDIA.name, "opengym-cloudflare-staging-media");
+  assert.equal(canonical.env.MEDIA.name, "opengym");
 });
