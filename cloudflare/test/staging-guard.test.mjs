@@ -32,7 +32,9 @@ test("cf staging guards all assets, keeps account and profile DO namespaces, and
     "all static assets must invoke the Access-aware Worker");
   assert.equal(stage.env.STAGING_LOCKED,undefined,
     "legacy header gate must not block browsers and iOS");
-  assert.equal(stage.name,"opengym-cloudflare-staging");
+  assert.equal(stage.name,"opengym-mcp");
+  assert.equal(stage.workersDev,false);
+  assert.equal(stage.previewUrls,false);
   assert.equal(regular.name,"opengym-cloudflare");
   assert.deepEqual(regular.assets.runWorkerFirst,["/api/*"]);
   assert.deepEqual(stage.env.MEDIA,{type:"r2",name:"opengym"});

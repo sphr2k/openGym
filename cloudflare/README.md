@@ -88,14 +88,13 @@ wrangler.config.ts is only the internal bundler adapter.
 
 The default mode targets Worker opengym-cloudflare and R2 bucket
 opengym-media. Explicit --mode production targets the existing personal Worker
-opengym-cloudflare-staging and its existing R2 bucket. The personal Worker
+opengym-mcp and the private R2 bucket opengym. The personal Worker
 binds to the SQLite-backed AccountDO and ProfileDO namespaces on opengym.
 The default Worker keeps its own namespaces. Deploy the browser app at its
 existing Passkey origin, https://opengym.janwerner.de, with
 `cf deploy --mode canonical`. This mode deploys to `opengym`, keeps its existing
 storage and serves the app through the Access-protected custom domain.
-The legacy Worker remains available for existing clients. Staging sends
-ALL asset requests through the Worker, preserving its Access boundary.
+The MCP Worker serves its custom domain with workers.dev disabled.
 
 Use `cf deploy --mode canonical` from `cloudflare/` for the PWA. The cf dev server
 normally listens on port 8787.
@@ -229,9 +228,8 @@ The source-repository [Issues](https://github.com/sphr2k/openGym/issues) and rel
 The personal openGym PWA and its read-only MCP endpoint use the same
 AccountDO, ProfileDO and R2 storage. They use distinct Worker deployments and hostnames:
 
-- `opengym-cloudflare-staging.janwer.workers.dev` remains protected by its
-  existing Cloudflare Access browser/iOS policy. `/mcp` returns 404 here.
-- `opengym-mcp.janw.eu` is a **Custom Domain on the same Worker**. All paths
+- `opengym.janwerner.de` serves the Access-protected PWA and API.
+- `opengym-mcp.janw.eu` is the custom domain on the `opengym-mcp` Worker. All paths
   except `/mcp` return 404, including `/`, `/api/*`, and browser registration.
   `/mcp` requires the 32-byte random `MCP_UPSTREAM_TOKEN` secret. Cloudflare
   MCP Portal checks user OAuth/Access before sending that bearer to the Worker.
@@ -248,7 +246,7 @@ For the initial migration, deploy the merged app once with
 existing production Worker. Rotate the Portal upstream's credential to match and
 synchronize MCP capabilities. Do not put the bearer in Git or a CLI argument.
 
-**Automatic Builds:** the `opengym-cloudflare-staging` Workers Builds project
+**Automatic Builds:** the `opengym-mcp` Workers Builds project
 watches `main` on `sphr2k/openGym`, with repository root `/` and:
 
 ~~~text
@@ -256,7 +254,7 @@ Build:   bash scripts/cloudflare-staging-build.sh
 Deploy:  npm run deploy:staging --prefix cloudflare
 ~~~
 
-These build commands target the legacy Worker that serves MCP. The canonical
+These build commands target the MCP Worker. The canonical
 PWA on `opengym` uses its own deployment.
 
 ### Existing resource identities
