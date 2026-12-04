@@ -8,13 +8,13 @@ export default defineConfig(({ mode }) => {
   const canonical = mode === "canonical";
   const personal = production || canonical;
   const appOrigin = "https://opengym.janwerner.de";
-  const name = canonical ? "opengym" : production ? "opengym-cloudflare-staging" : "opengym-cloudflare";
+  const name = canonical ? "opengym" : production ? "opengym-mcp" : "opengym-cloudflare";
   // The personal Worker serves the app, but the original Worker owns its SQLite namespaces.
   const storageWorker = personal ? "opengym" : name;
   return {
     worker: {
       name,
-      ...(canonical ? { workersDev: false, previewUrls: false } : {}),
+      ...(personal ? { workersDev: false, previewUrls: false } : {}),
       compatibilityDate: "2026-11-03",
       compatibilityFlags: ["nodejs_compat"],
       entrypoint: "./src/index.js",

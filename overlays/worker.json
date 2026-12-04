@@ -27,7 +27,7 @@
       "old": [
         "11cf6f68574df750ddae9731"
       ],
-      "text": "canonical ? \"opengym\" : production ? \"opengym-cloudflare-staging\" : \"opengym-cloudflare\""
+      "text": "canonical ? \"opengym\" : production ? \"opengym-mcp\" : \"opengym-cloudflare\""
     },
     {
       "scope": "export_statement:default",
@@ -35,7 +35,7 @@
       "old": [
         "9721c39c90cbbeafb97a4ae5"
       ],
-      "text": "\n  // The personal Worker serves the app, but the original Worker owns its SQLite namespaces.\n  const storageWorker = personal ? \"opengym\" : name;\n  return {\n    worker: {\n      name,\n      ...(canonical ? { workersDev: false, previewUrls: false } : {}),\n      compatibilityDate: \"2026-11-03\",\n      compatibilityFlags: [\"nodejs_compat\"],\n      entrypoint: \"./src/index.js\",\n      observability: { enabled: true },\n      assets: { runWorkerFirst: personal ? true : [\"/api/*\"] },\n      // Existing classes in both runtimes are backed by SQLite. These\n      // declarations preserve class names and existing DO namespaces.\n      exports: {\n        AccountDO: exports.durableObject({ storage: \"sqlite\" }),\n        ProfileDO: exports.durableObject({ storage: \"sqlite\" }),\n      },\n      env: {\n        ALLOW_GUEST: bindings.text(\"true\"),\n        FIRST_USER_ADMIN: bindings.text(\"false\"),\n        ...(production ? { MCP_HOSTNAME: bindings.text(\"opengym-mcp.janw.eu\") } : {}),\n        ...(canonical ? {\n          APP_ORIGIN: bindings.text(appOrigin),\n          RP_ID: bindings.text(new URL(appOrigin).hostname),\n        } : {}),\n        MEDIA: bindings.r2({\n          name: personal ? \"opengym\" : \"opengym-media\",\n        }),\n        ACCOUNTS: bindings.durableObject({ worker: storageWorker, exportName: \"AccountDO\" }),\n        PROFILES: bindings.durableObject({ worker: storageWorker, exportName: \"ProfileDO\" }),\n        ASSETS: bindings.assets(),\n      },\n    },\n  };\n",
+      "text": "\n  // The personal Worker serves the app, but the original Worker owns its SQLite namespaces.\n  const storageWorker = personal ? \"opengym\" : name;\n  return {\n    worker: {\n      name,\n      ...(personal ? { workersDev: false, previewUrls: false } : {}),\n      compatibilityDate: \"2026-11-03\",\n      compatibilityFlags: [\"nodejs_compat\"],\n      entrypoint: \"./src/index.js\",\n      observability: { enabled: true },\n      assets: { runWorkerFirst: personal ? true : [\"/api/*\"] },\n      // Existing classes in both runtimes are backed by SQLite. These\n      // declarations preserve class names and existing DO namespaces.\n      exports: {\n        AccountDO: exports.durableObject({ storage: \"sqlite\" }),\n        ProfileDO: exports.durableObject({ storage: \"sqlite\" }),\n      },\n      env: {\n        ALLOW_GUEST: bindings.text(\"true\"),\n        FIRST_USER_ADMIN: bindings.text(\"false\"),\n        ...(production ? { MCP_HOSTNAME: bindings.text(\"opengym-mcp.janw.eu\") } : {}),\n        ...(canonical ? {\n          APP_ORIGIN: bindings.text(appOrigin),\n          RP_ID: bindings.text(new URL(appOrigin).hostname),\n        } : {}),\n        MEDIA: bindings.r2({\n          name: personal ? \"opengym\" : \"opengym-media\",\n        }),\n        ACCOUNTS: bindings.durableObject({ worker: storageWorker, exportName: \"AccountDO\" }),\n        PROFILES: bindings.durableObject({ worker: storageWorker, exportName: \"ProfileDO\" }),\n        ASSETS: bindings.assets(),\n      },\n    },\n  };\n",
       "leading": true,
       "trailing": true
     }
