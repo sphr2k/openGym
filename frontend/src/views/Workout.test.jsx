@@ -3530,7 +3530,7 @@ describe('set-row column header', () => {
 describe('the reference line: last time or best set', () => {
   const session = (d, rid, w, r) => ({ d, start: Date.parse(d + 'T18:00:00'), routineIds: [rid], entries: [{ id: 'plain-bench', rid, target: { reps: r, weight: w }, sets: [{ w, r, done: true }] }] })
   const history = [session('2026-08-10', 'B', 80, 5), session('2026-08-24', 'A', 60, 10), session('2026-08-26', 'A', 55, 8)]
-  const line = () => container.querySelector('.refline')
+  const line = () => container.querySelector('.refline, .wk-best-set')
 
   it('reads last time in this routine by default, and the best set once switched', async () => {
     await mount([exercise('plain-bench', [false], { rid: 'A' })], 0, { workouts: history })
@@ -3539,7 +3539,7 @@ describe('the reference line: last time or best set', () => {
     expect(mocks.S.logRef).toBe('best')
     await rerender()
     // the heaviest set of the exercise from any routine, not just this one
-    expect(line().textContent).toMatch(/^80×5$/)
+    expect(line().textContent).toBe('Best: 80×5')
     await act(async () => { line().dispatchEvent(new dom.Event('click', { bubbles: true })) })
     expect(mocks.S.logRef).toBe('last')
   })
@@ -3567,10 +3567,13 @@ describe('the reference line: last time or best set', () => {
     expect(line().getAttribute('title')).toContain('yesterday')
   })
 
-  it('shows the best reference once, and switching to last time restores ordinal references', async () => {
+  it('shows the best reference in the exercise pill above the sets and restores ordinal references when tapped', async () => {
     await mount([exercise('plain-bench', [false, false, false], { rid: 'A' })], 0, { workouts: history, logRef: 'best' })
-    expect(container.querySelectorAll('.refline.best')).toHaveLength(1)
-    expect(line().textContent).toBe('80×5')
+    expect(container.querySelectorAll('.tag.wk-best-set')).toHaveLength(1)
+    expect(container.querySelector('.wk-set-meta .refline')).toBeNull()
+    expect(container.querySelector('.wk-best-set, .sethead')).toBe(line())
+    expect(line().textContent).toBe('Best: 80×5')
+    expect(container.textContent).not.toContain('Best: 80 kg')
     await click(line())
     await rerender()
     expect(mocks.S.logRef).toBe('last')
@@ -3605,8 +3608,7 @@ describe('the reference line: last time or best set', () => {
     expect(line().textContent).toMatch(/^60×10$/)
     await act(async () => { line().dispatchEvent(new dom.Event('click', { bubbles: true })) })
     await rerender()
-    expect(line().textContent).toMatch(/^80×5$/)
-    expect(container.textContent).toContain('Best: 80 kg')
+    expect(line().textContent).toBe('Best: 80×5')
   })
 
   // Arabic: a set right after the label took the label's direction and read 8×60, while the

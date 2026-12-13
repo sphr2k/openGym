@@ -424,17 +424,17 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   const refLabel = refBest ? t('Best set') : t('Last time')
   const refAgo = ref ? fmtDaysAgo(ref.d, S.active.d || todayISO()) : ''
   const refAction = refBest ? t('Show last time instead') : t('Show your best set instead')
-  const refGroups = referenceGroups(entry.sets, ref ? (refBest ? [ref.set] : ref.sets) : [], refBest)
+  const refGroups = referenceGroups(entry.sets, ref?.sets)
   const refBadge = (rows, extra = false) => {
     if (!rows.length && !(refBest && last && !ref)) return null
     const values = rows.map(s => setLabel(entry.id, s, ref?.target, speedUnitOf(S)))
-    const label = extra ? t('More sets last time') : refLabel
+    const label = extra ? t('More sets last time') : t('Best:')
     const accessible = ref ? refLabel + ' (' + refAgo + ', ' + fmtDate(ref.d, true, true) + '): ' + values.join(', ') : t('Best set: nothing logged this way yet')
-    return <button type="button" className={'refline' + (refBest ? ' best' : '')}
+    return <button type="button" className={refBest ? 'tag nocap wk-best-set' : 'refline'}
       title={accessible + '. ' + refAction} aria-label={accessible + '. ' + refAction}
       onClick={() => update(s => { s.logRef = refBest ? 'last' : 'best' })}>
       <Icon name={refBest ? 'trophy' : 'history'} />
-      {ref ? <>{extra && <span>{label}: </span>}<span className="wk-ref-values">{values.map((l, i) => <Fragment key={i}>{i ? ', ' : ''}<bdi className="wk-ref-value" dir={isoDir(l)}>{l}</bdi></Fragment>)}</span></> : <span className="wk-ref-values">{accessible}</span>}
+      {ref ? <>{(refBest || extra) && <span>{extra ? label + ':' : label}{' '}</span>}<span className="wk-ref-values">{values.map((l, i) => <Fragment key={i}>{i ? ', ' : ''}<bdi className="wk-ref-value" dir={isoDir(l)}>{l}</bdi></Fragment>)}</span></> : <span className="wk-ref-values">{accessible}</span>}
     </button>
   }
   // Zero added weight must stay editable: a bodyweight set can become weighted
@@ -993,7 +993,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       {tempoNow && <TempoTag tempo={tempoNow} onClick={openTempoGuide} />}
       {(ex.tg || ex.bp) && <span className="tag">{t(MUSCLE_NAME[ex.tg] || ex.tg || ex.bp)}</span>}
       {ex.eq && <span className="tag">{t(ex.eq)}</span>}
-      {best > 0 && <span className="tag nocap">{t('Best:')} {fmtWeight(best, S.unit)}</span>}
+      {(refBest && refBadge(ref ? [ref.set] : [])) || (best > 0 && <span className="tag nocap">{t('Best:')} {fmtWeight(best, S.unit)}</span>)}
       {splitTag && <span className="tag nocap"><Icon name="mapPin" />{splitTag}</span>}
     </div>
     {/* Three notes can apply to one exercise and they are not interchangeable, so each keeps its
@@ -1094,7 +1094,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
             const eligible = mode === 'reps' && !warm && !isAssisted(entry.id) && !isBw({ ...entry.target, id: entry.id })
             const candidate = eligible && !isSideSet(s)
               ? estimateSet(s.done ? s : { ...s, done: true }, e10Model) : null
-            const comparison = !dense && !warm && (!refBest || i === refGroups.byIndex.keys().next().value)
+            const comparison = !dense && !warm && !refBest
               ? refBadge(refGroups.byIndex.get(i) || []) : null
             if (!candidate && !comparison) return null
             const extrapolated = candidate?.range_quality === 'high_rep_extrapolation'
