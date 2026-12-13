@@ -1414,6 +1414,7 @@ describe('effort cell (colour-coded RIR/RPE quick picker)', () => {
   async function mountEffort(rirs, scale = 'rir') {
     mocks.S = workout([effExercise(rirs)])
     mocks.S.effort = scale
+    mocks.S.defaultRir = false
     installDom()
     await act(async () => { root.render(React.createElement(Workout)) })
   }
@@ -3322,7 +3323,7 @@ describe('per-side effort completion', () => {
         { w: 20, r: 16, done: false, sides: { L: side(), R: side() } },
       ],
     })], 0, { effort: scale })
-    const cells = container.querySelectorAll('.side-rows .effcell.is-empty')
+    const cells = container.querySelectorAll('.side-rows .effcell.is-empty, .side-rows .effcell-stp .val')
     await act(async () => { cells[0].dispatchEvent(new dom.Event('click', { bubbles: true })) })
     const leftPick = mocks.effortPickerSheet.mock.calls.at(-1)[2]
     await act(async () => { leftPick(scale === 'rir' ? 2 : 8) })
@@ -3413,7 +3414,7 @@ describe('set-row column header', () => {
     ]))
     expect(names.some(n => /^button\|Set 1: Weight \(kg\): Increase$/.test(n))).toBe(true)
     // What is on screen did not change: the empty effort cell still reads "RIR".
-    expect([...card.querySelectorAll('.effcell.is-empty')].map(b => b.textContent)).toEqual(['RIR', 'RIR', 'RIR'])
+    expect([...card.querySelectorAll('.effcell.is-empty, .effcell-stp.is-proposed .val')].map(b => b.textContent)).toEqual(['RIR', '0', '0'])
   })
   it('names the swipe actions after their set, and drops and bursts after theirs', async () => {
     await mount([exercise('plain-bench', [false, false], {
@@ -4046,6 +4047,7 @@ describe('RIR default and estimated 10RM', () => {
     const estimate = row.w * (30 + row.r) / 40
     expect(container.textContent).toContain('≈ 10RM ' + estimate)
     expect(row.rir).toBeUndefined()
+    expect(container.querySelector('.effcell-stp.is-proposed .val').textContent).toBe('0')
     await toggleSet(0)
     expect(mocks.S.active.entries[0].sets[0].rir).toBe(0)
     await act(async () => { root.render(React.createElement(Workout)) })
@@ -4108,13 +4110,11 @@ describe('set-adaptive progression in a running workout', () => {
     ])
   })
 
-  it('keeps unrated adaptive sets blank even with the automatic zero enabled', async () => {
+  it('uses the visible RIR default when an adaptive set is checked', async () => {
     await mount([row()], 0, { effort: 'rir', defaultRir: true })
     await toggleSet(0)
     await rerender()
-    expect(sets()[0].rir).toBeUndefined()
-    expect(advice()).toBeNull()
-    await rate(1, 0)
+    expect(sets()[0].rir).toBe(0)
     expect(advice().getAttribute('aria-label')).toMatch(/RIR 0.*84 kg.*10/)
   })
 })

@@ -1,5 +1,5 @@
 import { inRecordPeriod, recordHistory } from '../lib/record-period.js'
-import { withDefaultRir } from '../lib/default-rir.js'
+import { proposedRir } from '../lib/default-rir.js'
 import { historyAs } from '../lib/dumbbells.js'
 import { gymSplitView } from '../lib/gym-split.js'
 import { estimateSet, calibrate } from '../../../shared/strength/e10rm.ts'
@@ -789,9 +789,10 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // is logged as RIR or RPE. With the +/- buttons switched off (Workout controls) a logged
   // rating is just the tinted value, which still opens the picker.
   const effortCell = (s, i, col) => {
-    const v = s[col.f] ?? null
+    const proposed = !editing && col.eff === 'rir' ? proposedRir(S, entry, s) : null
+    const v = s[col.f] ?? proposed
     const rir = col.eff === 'rpe' ? (v == null ? null : 10 - v) : v
-    const color = effortColor(rir)
+    const color = proposed != null ? null : effortColor(rir)
     // Logging an effort concludes the set (issue #64): once you rate how a set felt, it is done —
     // so picking a value also ticks the set and starts the rest timer, sparing the redundant
     // second confirmation. Clearing a rating (null) never un-ticks: ending a set stays a manual
@@ -807,9 +808,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     if (v == null) return (
       <button className="effcell is-empty" aria-label={inSet(s, i, col.hd)} onClick={open}>{col.hd}</button>
     )
-    const step = dir => onField(i, col.f, stepEffort(col.eff, v, dir))
+    const step = dir => { if (proposed != null && dir < 0) return; onField(i, col.f, stepEffort(col.eff, v, dir)) }
     return (
-      <div className={'stp effcell-stp' + (wc.steppers ? '' : ' plain')}
+      <div className={'stp effcell-stp' + (proposed != null ? ' is-proposed' : '') + (wc.steppers ? '' : ' plain')}
         style={color ? { color, borderColor: color, background: `color-mix(in srgb, ${color} 20%, var(--surface-2))` } : undefined}>
         {wc.steppers && <button aria-label={inSet(s, i, nameIn(col.hd, t('Decrease')))} onClick={() => step(-1)}><Icon name="minus" /></button>}
         <button className="val" aria-label={inSet(s, i, col.hd)} onClick={open}>{fmtNum(v)}</button>
@@ -839,18 +840,19 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     </div>
   )
   const sideEffortCell = (s, sd, i, side, col) => {
-    const v = sd[col.f] ?? null
+    const proposed = !editing && col.eff === 'rir' ? proposedRir(S, entry, s, sd) : null
+    const v = sd[col.f] ?? proposed
     const rir = col.eff === 'rpe' ? (v == null ? null : 10 - v) : v
-    const color = effortColor(rir)
+    const color = proposed != null ? null : effortColor(rir)
     const open = () => effortPickerSheet(col.eff, v, nv => {
       setSide(i, side, col.f, nv)
       const fresh = useStore.getState().S.active?.entries[entryIdx]?.sets[i]?.sides?.[side]
       if (nv != null && fresh && !fresh.done) onToggleSide(i, side)
     })
     if (v == null) return <button className="effcell is-empty" aria-label={inSet(s, i, col.hd, side)} onClick={open}>{col.hd}</button>
-    const step = dir => setSide(i, side, col.f, stepEffort(col.eff, v, dir))
+    const step = dir => { if (proposed != null && dir < 0) return; setSide(i, side, col.f, stepEffort(col.eff, v, dir)) }
     return (
-      <div className={'stp effcell-stp' + (wc.steppers ? '' : ' plain')}
+      <div className={'stp effcell-stp' + (proposed != null ? ' is-proposed' : '') + (wc.steppers ? '' : ' plain')}
         style={color ? { color, borderColor: color, background: `color-mix(in srgb, ${color} 20%, var(--surface-2))` } : undefined}>
         {wc.steppers && <button aria-label={inSet(s, i, nameIn(col.hd, t('Decrease')), side)} onClick={() => step(-1)}><Icon name="minus" /></button>}
         <button className="val" aria-label={inSet(s, i, col.hd, side)} onClick={open}>{fmtNum(v)}</button>
@@ -2251,7 +2253,7 @@ function ActiveWorkout() {
     // Spoken cues (Settings → Timer alerts → Voice): the style's line for a record, or a clip.
     cues.record()
   }
-  const toggle = (idx, i, side, { quiet = false, onFocusProgress } = {}) => {
+  const toggle = (idx, i, side, { quiet = false, onFocusProgress, confirmVisibleRir = false } = {}) => {
     // Ticking a set ends the typing in that row: drop the keyboard before the rest timer, the
     // effort sheet or the next exercise moves in. WebKit keeps the input focused across the
     // button tap, and a focused input with its keyboard gone is what leaves the tab bar
@@ -2264,13 +2266,16 @@ function ActiveWorkout() {
       const e = s.active.entries[idx]
       // A per-side tick flips just that side; the row's own `done` (both sides) is then
       // recomputed by toggleSide, so every completion check below still reads a single boolean.
+      if (!editing && confirmVisibleRir) {
+        const row = e.sets[i]
+        const rating = proposedRir(s, e, row, side ? row.sides[side] : row)
+        if (rating != null) {
+          if (side) e.sets[i] = setSideField(row, side, 'rir', rating)
+          else row.rir = rating
+        }
+      }
       if (side) e.sets[i] = toggleSide(e.sets[i], side)
       else e.sets[i].done = !e.sets[i].done
-      if (!editing) {
-        const row = e.sets[i]
-        if (side) row.sides[side] = withDefaultRir(s, e, row, row.sides[side])
-        else if (!usesAdaptiveProgression(e) || usesBands(s, e.id, e.target)) e.sets[i] = withDefaultRir(s, e, row)
-      }
       checked = e.sets[i].done
       // When the work happened, for the session's end (lib/finish-workout.js sessionEnd).
       if (!editing && (side ? e.sets[i].sides[side].done : checked)) e.sets[i].at = Date.now()
@@ -2404,6 +2409,7 @@ function ActiveWorkout() {
   // PR. Fix it leaves the set unticked to correct; Log as typed ticks it. Only a tick by hand in
   // a live session: never an untick, a hold's timer, the watch, or a saved workout being edited.
   const checkedToggle = (idx, i, side, opts) => {
+    opts = { ...opts, confirmVisibleRir: true }
     // Held against the exercise's own numbers, in its own unit (#657).
     const live = useStore.getState().S
     const st = exView(live, live.active?.entries?.[idx]?.id)
