@@ -2902,5 +2902,126 @@
       "leading": true,
       "trailing": true
     }
+  ],
+  "frontend/src/views/Workout.noprog-session.test.jsx": [
+    {
+      "scope": "expression_statement:'don’t count the whole workout for progression'",
+      "parent": "arrow_function",
+      "old": [
+        "4dcb267a8d7d191953b45cab"
+      ],
+      "text": "{\n    renderWorkout([entry(BENCH, 'main', 100)])\n    tapHeaderItem()\n    const add = [...openHeaderMenu().querySelectorAll('.menu-item')].find(it => it.querySelector('.tt')?.textContent === 'Add exercise')\n    expect(add).toBeTruthy()\n    act(() => add.click())\n    const picker = useUI.getState().sheets.at(-1)\n    act(() => picker.render(picker.close).props.onPick(EXDB.find(e => e.id === SQUAT), true))\n    expect(active().entries.map(e => [e.id, e.noProg])).toEqual([[BENCH, true], [SQUAT, true]])\n  }"
+    },
+    {
+      "scope": "expression_statement:'don’t count the whole workout for progression'",
+      "parent": "arrow_function",
+      "old": [
+        "d3e4c4597e7018826ae0b21a"
+      ],
+      "text": "{\n    renderWorkout([entry(BENCH, 'main', 100)])\n    const add = [...openHeaderMenu().querySelectorAll('.menu-item')].find(it => it.querySelector('.tt')?.textContent === 'Add exercise')\n    expect(add).toBeTruthy()\n    act(() => add.click())\n    const picker = useUI.getState().sheets.at(-1)\n    act(() => picker.render(picker.close).props.onPick(EXDB.find(e => e.id === SQUAT), true))\n    expect(active().entries.map(e => [e.id, e.rid, e.addedInSession])).toEqual([[BENCH, 'main', undefined], [SQUAT, 'main', true]])\n  }"
+    },
+    {
+      "scope": "expression_statement:'don’t count the whole workout for progression'",
+      "parent": "arrow_function",
+      "old": [
+        "824e815e5d1f0d8b86ff9de5"
+      ],
+      "text": "{\n    renderWorkout([entry(BENCH, 'main', 100, { noProg: true })])\n    expect(isOn(headerItem())).toBe(false)\n    const add = [...openHeaderMenu().querySelectorAll('.menu-item')].find(it => it.querySelector('.tt')?.textContent === 'Add exercise')\n    expect(add).toBeTruthy()\n    act(() => add.click())\n    const picker = useUI.getState().sheets.at(-1)\n    act(() => picker.render(picker.close).props.onPick(EXDB.find(e => e.id === SQUAT), true))\n    expect(active().entries.find(e => e.id === SQUAT).noProg).toBeUndefined()\n  }"
+    }
+  ],
+  "frontend/src/views/Workout.remove.test.jsx": [
+    {
+      "scope": "function_declaration:setActive",
+      "parent": "statement_block",
+      "old": [
+        "c61587d3dfee46c1124b69a4"
+      ],
+      "text": "\n  ",
+      "leading": true,
+      "trailing": true
+    },
+    {
+      "scope": "function_declaration:removeButton",
+      "parent": "function_declaration",
+      "old": [
+        "cb8946c2840bb48c904bbb88",
+        "521d9fc33e9929d242ae88b6",
+        "82309e81ae25efc14da453fd"
+      ],
+      "text": " removeItem(index = 0) {\n  const more = [...container.querySelectorAll('button[title=\"More\"]')].filter(button => button.classList.contains('iconbtn'))[index]\n  expect(more).toBeTruthy()\n  act(() => more.click())\n  const item = [...renderTopSheet().querySelectorAll('.menu-item')].find(row => row.querySelector('.tt')?.textContent === 'Remove exercise')\n  expect(item).toBeTruthy()\n  return item\n}",
+      "leading": true,
+      "trailing": true
+    },
+    {
+      "scope": "expression_statement:'active-session exercise removal'",
+      "parent": "statement_block",
+      "old": [
+        "ea01850fc9623eff9a0996ea",
+        "9ab5f5be2cbf7fbae18490cc"
+      ],
+      "text": "\n    const item = removeItem()\n    expect(item.getAttribute('aria-disabled')).not.toBe('true')\n    act(() => useUI.getState().closeSheet(useUI.getState().sheets.at(-1).id))\n\n    ",
+      "leading": true,
+      "trailing": true
+    },
+    {
+      "scope": "expression_statement:'active-session exercise removal'",
+      "parent": "call_expression",
+      "old": [
+        "40406b9b2601252bcf51b82e",
+        "70221e88cfb04af629c42316"
+      ],
+      "text": "expect(removeItem().getAttribute('aria-disabled')).toBe('true')",
+      "leading": true,
+      "trailing": true
+    },
+    {
+      "scope": "expression_statement:'active-session exercise removal'",
+      "parent": "statement_block",
+      "old": [
+        "872b36fccc7a438e94c40b0a"
+      ],
+      "text": "\n\n    const first = removeItem()\n    act(() => first.click())\n    ",
+      "leading": true,
+      "trailing": true,
+      "before": "b42e70e66ca48e6b5dbaf933",
+      "after": "2612752b83de20557db2a222"
+    },
+    {
+      "scope": "expression_statement:'active-session exercise removal'",
+      "parent": "statement_block",
+      "old": [
+        "872b36fccc7a438e94c40b0a"
+      ],
+      "text": "\n\n    const second = removeItem()\n    act(() => second.click())\n    ",
+      "leading": true,
+      "trailing": true,
+      "before": "2612752b83de20557db2a222",
+      "after": "6828c12550f8bf6a608eb3c6"
+    },
+    {
+      "scope": "expression_statement:'active-session exercise removal'",
+      "parent": "statement_block",
+      "old": [
+        "872b36fccc7a438e94c40b0a",
+        "5e0d5b2a0757b6cb37658b70",
+        "605400522c25591c762de2aa",
+        "12d80d70648c11eb820c88e9",
+        "16e5cf2851ec06489d17274d"
+      ],
+      "text": "\n\n    const second = removeItem(1)\n    act(() => second.click())\n\n    ",
+      "leading": true,
+      "trailing": true
+    },
+    {
+      "scope": "expression_statement:'active-session exercise removal'",
+      "parent": "call_expression",
+      "old": [
+        "f9c1c57424fdb58eace17f47",
+        "a1de0c671800170ea3993165"
+      ],
+      "text": "expect([...container.querySelectorAll('button[title=\"More\"]')].filter(button => button.classList.contains('iconbtn'))).toHaveLength(0)",
+      "leading": true,
+      "trailing": true
+    }
   ]
 }

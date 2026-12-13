@@ -17,7 +17,7 @@
   border: 2px solid transparent;
 }
 .chips.wchips .wchip::before, .chips.wchips .wchip::after { display: none; }
-.chips.wchips .wchip.done { background: color-mix(in srgb, var(--green) 28%, var(--surface)); }
+.chips.wchips .wchip.done { background: rgba(48, 209, 88, .28); background: color-mix(in srgb, var(--green) 28%, var(--surface)); }
 .chips.wchips .wchip.cur { border-color: var(--acc); }
 .wchip-name { display: flex; gap: 4px; align-items: baseline; min-width: 0; font-size: var(--fs-caption); line-height: 1.15; }
 .wchip-number { flex: none; color: var(--label-2); }
@@ -35,7 +35,7 @@
   background: var(--surface-2); color: var(--label-2); text-decoration: none;
 }
 .wk-set-meta .refline.best, .wk-extra-ref .refline.best {
-  background: color-mix(in srgb, var(--yellow) 14%, var(--surface)); color: var(--gold-ink);
+  background: rgba(255, 214, 10, .14); background: color-mix(in srgb, var(--yellow) 14%, var(--surface)); color: var(--gold-ink);
 }
 .refline .wk-ref-value { color: var(--label); font-weight: 600; overflow-wrap: anywhere; }
 .wk-extra-ref { padding: 2px 12px 6px; }
