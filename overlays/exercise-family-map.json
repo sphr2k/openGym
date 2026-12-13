@@ -55,6 +55,7 @@
     "behind_back_raise": "Behind-back Raise",
     "behind_neck_press": "Behind Neck Press",
     "bench_press": "Bench Press",
+    "bench_press_catch": "Bench Press Catch",
     "bent_leg_kickback": "Bent-leg Kickback",
     "bent_leg_raise": "Bent Leg Raise",
     "bent_press": "Bent Press",
@@ -367,6 +368,7 @@
     "lumbar_rotation": "Lumbar Rotation",
     "lumbar_sidebend": "Lumbar Side Bend",
     "lunge": "Lunge",
+    "lunge_clean_press": "Lunge + Clean & Press",
     "lunge_press": "Lunge + Press",
     "lunge_row": "Lunge + Row",
     "maltese": "Maltese",
@@ -525,6 +527,8 @@
     "rear_delt_raise": "Rear Delt Raise",
     "rear_drive": "Rear Drive",
     "rear_kick": "Glute Kickback",
+    "renegade_row": "Renegade Row",
+    "renegade_row_walk": "Renegade Row Walk",
     "repeated_jump": "Repeated Jump",
     "reverse_calf_raise": "Reverse Calf Raise",
     "reverse_crunch": "Reverse Crunch",
@@ -662,6 +666,9 @@
     "side_lunge": "Side Lunge",
     "side_lunge_stretch": "Side Lunge Stretch",
     "side_plank": "Side Plank",
+    "side_plank_adduction": "Side Plank Adduction",
+    "side_plank_leg_raise": "Side Plank Leg Raise",
+    "side_plank_row": "Side Plank Row",
     "side_squat": "Side Squat",
     "side_step_pallof": "Side Step + Pallof",
     "side_step_squat": "Side Step + Squat",
@@ -790,6 +797,7 @@
     "stretch_wrist_flexor": "Wrist Flexor Stretch",
     "suitcase_carry": "Suitcase Carry",
     "sumo_deadlift": "Sumo Deadlift",
+    "sumo_deadlift_high_pull": "Sumo Deadlift + Pull",
     "sumo_stretch": "Sumo Stretch",
     "superman": "Superman",
     "superman_pushup": "Superman + Push-up",
@@ -2768,7 +2776,7 @@
       "source": "rule"
     },
     "1385": {
-      "family": "leg_press",
+      "family": "calf_raise",
       "hash": "3423949145d7dcbfdfda44187b8e77e98df62a75d71df55f620840fb51c93b76",
       "source": "rule"
     },
@@ -3333,7 +3341,7 @@
       "source": "rule"
     },
     "1501": {
-      "family": "side_plank",
+      "family": "side_plank_row",
       "hash": "36237add3becde965afffbb3cd6aef4601c51053ede85162d9f8a3d5f08469f1",
       "source": "rule"
     },
@@ -4683,7 +4691,7 @@
       "source": "rule"
     },
     "1775": {
-      "family": "side_plank",
+      "family": "side_plank_adduction",
       "hash": "d545dd7736337fb957ea4a73618e0e6dc0622a4f25de581985df33128adc41db",
       "source": "rule"
     },
@@ -8293,7 +8301,7 @@
       "source": "rule"
     },
     "2980": {
-      "family": "row",
+      "family": "renegade_row",
       "hash": "224449d38dfdc3764c52ad31888aa45bb2880ce5232f4dc6a57ee0435d1e6336",
       "source": "rule"
     },
@@ -9093,7 +9101,7 @@
       "source": "rule"
     },
     "3264": {
-      "family": "side_plank",
+      "family": "side_plank_leg_raise",
       "hash": "7010fc99d9f25f901470c10e40bad768aaed6fc0430ee4a200843a29668cd6f1",
       "source": "rule"
     },
@@ -9918,7 +9926,7 @@
       "source": "rule"
     },
     "3460": {
-      "family": "side_plank",
+      "family": "side_plank_adduction",
       "hash": "a9ab3be6fd08d2a750090155749760c972162e13b17180f345cb99fb6152d027",
       "source": "rule"
     },
@@ -10483,7 +10491,7 @@
       "source": "rule"
     },
     "3577": {
-      "family": "clean_press",
+      "family": "lunge_clean_press",
       "hash": "13fabe160a493eedc1cd51557ef68d87a9b6258bf5fef048e1df2d9bc5b203b5",
       "source": "rule"
     },
@@ -11233,7 +11241,7 @@
       "source": "rule"
     },
     "3770": {
-      "family": "row",
+      "family": "squat_row",
       "hash": "cf08a8042a232b2da0e5bb6d8ea0d8dcdd743577ffda15448ac8eab126336b0c",
       "source": "rule"
     },
@@ -11313,7 +11321,7 @@
       "source": "rule"
     },
     "3786": {
-      "family": "row",
+      "family": "squat_row",
       "hash": "c14ea1caaae20c626d8e7444abeaf2044d85d665a2df9793ece52a3b93e92ebb",
       "source": "rule"
     },
@@ -11798,7 +11806,7 @@
       "source": "rule"
     },
     "3918": {
-      "family": "rdl",
+      "family": "single_leg_rdl",
       "hash": "8266d53a58725af1c2b7fecb5297ec5af8cbdce7aeb808bf25d8081fed8ff129",
       "source": "rule"
     },
@@ -12763,7 +12771,7 @@
       "source": "rule"
     },
     "4132": {
-      "family": "high_pull",
+      "family": "sumo_deadlift_high_pull",
       "hash": "a111ad1811ebbc1239df466c4d32737216ecc63d549774f3cbb04812db94e222",
       "source": "rule"
     },
@@ -16248,7 +16256,7 @@
       "source": "rule"
     },
     "4971": {
-      "family": "rdl",
+      "family": "single_leg_rdl",
       "hash": "e92270639edc8f2c66c3b3788e4bfe8b5cd66ac59ce1b7f8da67a7e196bebbcd",
       "source": "rule"
     },
@@ -18808,7 +18816,7 @@
       "source": "rule"
     },
     "6042": {
-      "family": "rdl",
+      "family": "single_leg_rdl",
       "hash": "8c6d9da54e6b66322bee72988b4f8312e0e5659a816a0759f0d0a5bae419de5e",
       "source": "rule"
     },
@@ -19733,7 +19741,7 @@
       "source": "rule"
     },
     "6553": {
-      "family": "rdl",
+      "family": "single_leg_rdl",
       "hash": "5f3cc49f302568f2a7d8798f1ad0b5706383e38147266769e056a64e45c98820",
       "source": "rule"
     },
@@ -21203,22 +21211,22 @@
       "source": "rule"
     },
     "8222": {
-      "family": "row",
+      "family": "renegade_row",
       "hash": "298ce89c9bfaea93f977385e92aba539dc067c0ab28706204c35c5cbc93f9d97",
       "source": "rule"
     },
     "8223": {
-      "family": "row",
+      "family": "renegade_row",
       "hash": "50d2cf90d0dc1bb7cbaafdb4041089eb6ae14d4f6f3e62396278e6659c97dd36",
       "source": "rule"
     },
     "8224": {
-      "family": "row",
+      "family": "renegade_row",
       "hash": "2682bf4b22df94a88056fc57655aa0730bd6a57cce370930d4cb63d6ea8dc96a",
       "source": "rule"
     },
     "8225": {
-      "family": "walking",
+      "family": "renegade_row_walk",
       "hash": "f9c44f9cbd8ec10fd61ee3389a7f7ffce18757f7bfce0bf342f6058aca31e7c3",
       "source": "rule"
     },
@@ -23058,7 +23066,7 @@
       "source": "rule"
     },
     "10560": {
-      "family": "bench_press",
+      "family": "bench_press_catch",
       "hash": "6799ec5013f0f22b1855e198133d02b2093cc880caff4c37862820df5e1539f0",
       "source": "rule"
     },
@@ -23573,7 +23581,7 @@
       "source": "rule"
     },
     "10865": {
-      "family": "rdl",
+      "family": "single_leg_rdl",
       "hash": "9161a4914e7e28073cb55008ca1075fead487bf6b9738e29b0ee1b5c5fff79a7",
       "source": "rule"
     },
@@ -24133,7 +24141,7 @@
       "source": "rule"
     },
     "11275": {
-      "family": "side_plank",
+      "family": "side_plank_row",
       "hash": "539f1966456cf26cb9089b385b4fb9e895a534bc17c412e3105703321bcd17b5",
       "source": "rule"
     },
@@ -24253,7 +24261,7 @@
       "source": "rule"
     },
     "11529": {
-      "family": "rdl",
+      "family": "single_leg_rdl",
       "hash": "460fa38a4a883785e64ff599bd982258f11d8673f28bfb007d4d3a1510726df9",
       "source": "rule"
     },
@@ -26988,7 +26996,7 @@
       "source": "rule"
     },
     "0521": {
-      "family": "row",
+      "family": "renegade_row",
       "hash": "9efd5b8e7cbb7dbc04ba9eb1be54a601e4b0f98f1be8da0b69f461288d39266b",
       "source": "rule"
     },

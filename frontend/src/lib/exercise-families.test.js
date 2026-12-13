@@ -9,6 +9,15 @@ describe('semantic exercise families', () => {
     ['0178','Lateral Raise'],['0175','Cable Crunch'],['0430','Triceps Ext.'],
     ['0294','Biceps Curl'],['0585','Leg Extension'],
   ])('labels exercise %s as %s', (id, name) => expect(compactExerciseName(id, 'Fallback')).toBe(name))
+  it.each([
+    ['8225','Renegade Row Walk'], ['2980','Renegade Row'],
+    ['1385','Calf Raise'], ['1501','Side Plank Row'], ['11275','Side Plank Row'],
+    ['1775','Side Plank Adduction'], ['3460','Side Plank Adduction'],
+    ['3264','Side Plank Leg Raise'], ['3770','Squat + Row'], ['3786','Squat + Row'],
+    ['4132','Sumo Deadlift + Pull'], ['3577','Lunge + Clean & Press'],
+    ['10560','Bench Press Catch'], ['6553','Single-leg RDL'],
+    ['4629','Squat + Row'], ['4736','Push-up + Row'],
+  ])('preserves the movement in %s as %s', (id, name) => expect(compactExerciseName(id, 'Fallback')).toBe(name))
   it('falls back for unknown IDs', () => expect(compactExerciseName('custom-abc','My exercise')).toBe('My exercise'))
   it('has only valid, compact family references', () => {
     for (const family of Object.values(data.entries)) {

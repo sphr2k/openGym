@@ -11,6 +11,15 @@ const reviewPath = process.env.REVIEW_PATH || '/tmp/opengym-exercise-review.json
 // Match an explicit movement name, not merely a muscle or piece of equipment.
 // Specific movement families precede generic variants; uncertain names go to review.
 const rules = [
+  // Specific movement variants outrank generic exercise and equipment words.
+  ['renegade_row_walk','Renegade Row Walk', /\brenegade row walk\b/],
+  ['renegade_row','Renegade Row', /\brenegade row\b/],
+  ['side_plank_row','Side Plank Row', /\bside plank row\b/],
+  ['side_plank_adduction','Side Plank Adduction', /\bside plank hip adduction\b/],
+  ['side_plank_leg_raise','Side Plank Leg Raise', /\bside plank leg raise\b/],
+  ['calf_raise','Calf Raise', /\bcalf raises?\b.*\bleg press\b/],
+  ['bench_press_catch','Bench Press Catch', /\bbench press catch\b/],
+  ['single_leg_rdl','Single-leg RDL', /\bsingle[ -]leg\b.*\b(?:romanian deadlift|rdl)\b/],
   ['plank_jack','Plank Jack', /\b(?:jack plank|plank jacks?)\b/],
   ['clean_high_pull','Clean High Pull', /\bclean high pull\b/],
   ['medball_press_catch','Ball Press + Catch', /\bmedicine ball\b.*\bpress catch\b/],
@@ -793,6 +802,9 @@ function singleTarget(rules, name) {
   return best && matches.every(m=>m.start>=best.start && m.end<=best.end) ? best.rule : null
 }
 const compoundRules = [
+  ['lunge_clean_press','Lunge + Clean & Press', /\blunge\b.*\bclean and press\b/],
+  ['squat_row','Squat + Row', /\bsquat with (?:a )?(?:single|one)[ -]arm row\b/],
+  ['sumo_deadlift_high_pull','Sumo Deadlift + Pull', /\bsumo deadlift with high pull\b/],
   ['pullover_press','Pullover + Press', /\b(?:pullover to press)\b/],
   ['raise_pullover','Raise + Pullover', /\b(?:front raise and pullover)\b/],
   ['raise_combo','Raise Combo', /\b(?:(?:lateral to front|front and lateral|back to side to front) (?:arms? )?raises?)\b/],
