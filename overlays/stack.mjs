@@ -43,4 +43,7 @@ export const addedFiles = [
   'frontend/src/lib/adaptive-progression.js',
   'frontend/src/lib/record-period.js',
   'frontend/src/lib/tenrm.test.js',
+  'frontend/src/lib/exercise-families.js',
+  'frontend/src/lib/exercise-families.json',
+  'frontend/src/lib/exercise-families.test.js',
 ]
