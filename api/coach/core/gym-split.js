@@ -59,10 +59,3 @@ export function splitKeeper(S) {
     return anyMatch ? matchesContext(c, ctx) : unlabelled(c);
   };
 }
-
-/** The name of the place the numbers are read for (the running session's gym, else the active profile's), or ''. */
-export function currentGymName(S) {
-  const live = isMap(S?.active) && isMap(S.active.gym) && S.active.gym.id != null;
-  const n = live ? S.active.gym.name : (Array.isArray(S?.equipProfiles) ? S.equipProfiles.find(p => p && p.id === S.activeEquipId)?.name : '');
-  return typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
-}

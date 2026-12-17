@@ -99,7 +99,7 @@ test('records and working weights follow the gym split', () => {
   assert.equal(split.best, 8.7);
   assert.equal(split.bestOn, day(10));
   assert.equal(split.perGym, true);
-  assert.equal(split.gym, 'B9');
+  assert.equal(split.gym, undefined, 'the gym name stays home');
   const plain = r.find(x => x.id === '0032');
   assert.equal(plain.best, 120, 'an exercise that is not split reads every gym');
   assert.equal(plain.perGym, undefined);
