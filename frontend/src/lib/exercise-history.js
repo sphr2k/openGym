@@ -36,9 +36,8 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS, perGym = tr
   // Dumbbell weights are read in the exercise's current meaning (lib/dumbbells.js), so the curve,
   // the best and the sessions compare like with like after a switch between each and total.
   const workouts = historyAs(S, exId, currentDbLoad(S, exId))?.workouts || []
-  // The sessions the records read: this exercise's record phase (#78), at the place it is done now.
-  const phased = perGym ? recordHistory(S, exId) : recordPhaseView(S, exId)
-  const counted = new Set((phased?.workouts || []).filter(w => (w.entries || []).some(e => e?.id === exId)).map(w => w.id))
+  const counted = new Set(((perGym ? recordHistory(S, exId) : recordPhaseView(S, exId))?.workouts || [])
+    .filter(w => (w.entries || []).some(e => e?.id === exId)).map(w => w.id))
   // Chronological pairs of (workout, entry); the sort covers backfilled sessions, which are
   // inserted by date rather than appended.
   const logged = []
