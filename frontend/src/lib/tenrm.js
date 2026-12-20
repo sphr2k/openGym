@@ -18,6 +18,10 @@ export function estimate10RM(weight, reps, rir = null, model = null) {
 }
 
 export function best10RM(entry, model = null) {
+  return best10RMSet(entry, model)?.value ?? null
+}
+
+function best10RMSet(entry, model) {
   if (entry?.target?.assisted || isAssisted(entry?.id) || isBw({ ...entry?.target, id: entry?.id })) return null
   let best = null
   for (const row of metricRowsForEntry(entry, 'reps')) {
@@ -26,7 +30,21 @@ export function best10RM(entry, model = null) {
       if (!set?.done) continue
       const estimate = estimateSet({ w: Number(set.w), r: Number(set.r), rir: rirOf(set), done: true }, model)
       // High-repetition estimates are visible in the workout, but cannot set a strength PR.
-      if (estimate?.pr_eligible && (best == null || estimate.value > best)) best = estimate.value
+      if (estimate?.pr_eligible && (best == null || estimate.value > best.value)) best = estimate
+    }
+  }
+  return best
+}
+
+export function best10RMFor(history, id, model) {
+  let best = null
+  for (const workout of history?.workouts || []) {
+    for (const entry of workout.entries || []) {
+      if (entry.id !== id) continue
+      const candidate = best10RMSet(entry, model)
+      if (candidate && (!best || candidate.value > best.value)) {
+        best = { d: workout.d, w: candidate.weight, r: candidate.reps, value: candidate.value }
+      }
     }
   }
   return best
