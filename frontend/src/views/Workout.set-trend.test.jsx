@@ -56,7 +56,7 @@ describe('set vs last time in the workout (#907)', () => {
       return { S }
     }))
     const n = container.querySelector('.setrow .n')
-    expect(n.querySelector('.settrend')?.textContent).toBe('↑ e1RM')
+    expect(n.querySelector('.settrend')?.textContent).toBe('↑ RM')
     expect(n.getAttribute('aria-label')).toBe('Set 1, Better estimated 1RM than last time, Barbell Bench Press')
   })
   it('labels the weight fallback above the Epley rep limit', () => {

@@ -3644,16 +3644,30 @@ describe('the reference line: last time or best set', () => {
   const history = [session('2026-08-10', 'B', 80, 5), session('2026-08-24', 'A', 60, 10), session('2026-08-26', 'A', 55, 8)]
   const line = () => container.querySelector('.refline, .wk-best-set')
 
-  it('toggles the heaviest set and the source of the highest e1RM locally', async () => {
+  it('toggles the heaviest set and the highest estimated 10RM with its source locally', async () => {
     const workouts = [history[0], session('2026-08-20', 'A', 80, 3), session('2026-08-21', 'A', 75, 12), ...history.slice(1)]
     await mount([exercise('plain-bench', [false], { rid: 'A' })], 0, { workouts, logRef: 'last' })
     expect(line().textContent).toBe('Best: 80×5')
     await click(line())
-    expect(line().textContent).toBe('e1RM: 75×12')
+    expect(line().textContent).toBe('≈ 10RM 78.8 kg · 75×12')
     expect(container.querySelector('.refline').textContent).toBe('55×8')
     await click(line())
     expect(line().textContent).toBe('Best: 80×5')
     expect(mocks.S.logRef).toBe('last')
+  })
+
+  it('shows the curl estimate with the recorded weight and reps', async () => {
+    const workouts = [session('2026-08-10', 'A', 14, 7)]
+    workouts[0].entries[0].sets[0].rir = 0
+    await mount([exercise('plain-bench', [false])], 0, { workouts })
+    await click(line())
+    expect(line().textContent).toBe('≈ 10RM 13 kg · 14×7')
+  })
+
+  it('keeps the heaviest set without a toggle when no 10RM is available', async () => {
+    await mount([exercise('plain-bench', [false])], 0, { workouts: [history[0]], oneRmFormula: 'epley' })
+    expect(container.querySelector('.wk-best-set')).toBeNull()
+    expect(container.textContent).toContain('Best: 80×5')
   })
 
   it('ignores a stored recordSince: the best load reads every workout', async () => {
@@ -3726,7 +3740,7 @@ describe('the reference line: last time or best set', () => {
     expect(line().textContent).toBe('Best: 80×5')
     await act(async () => { line().dispatchEvent(new dom.Event('click', { bubbles: true })) })
     await rerender()
-    expect(line().textContent).toBe('e1RM: 80×5')
+    expect(line().textContent).toBe('≈ 10RM 60 kg · 60×10')
   })
 
   // Arabic: a set right after the label took the label's direction and read 8×60, while the
@@ -3769,7 +3783,7 @@ describe('the reference line: last time or best set', () => {
     expect(container.querySelector('.refline').getAttribute('aria-label')).toMatch(/^Last time \(.+\): 55×8\. Show your best set instead$/)
     await act(async () => { line().dispatchEvent(new dom.Event('click', { bubbles: true })) })
     await rerender()
-    expect(line().getAttribute('aria-label')).toMatch(/^e1RM \(.+\): 80×5\. Show your best set instead$/)
+    expect(line().getAttribute('aria-label')).toMatch(/^≈ 10RM 60 kg \(.+\): 60×10\. Show your best set instead$/)
   })
 })
 

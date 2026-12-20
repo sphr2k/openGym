@@ -412,6 +412,29 @@
       "after": "2a6611d9a19d6a15220f93e9"
     },
     {
+      "scope": "export_statement:best10RM",
+      "parent": "statement_block",
+      "old": [
+        "6e98c7b21463923dad2846f7",
+        "34d02d10f00229cc63ae7ea8",
+        "33ae7f7dcbab22f09f10e84f",
+        "b945abdd76901dc046e4ab18"
+      ],
+      "text": "\n  return best10RMSet(entry, model)?.value ?? null\n",
+      "leading": true,
+      "trailing": true
+    },
+    {
+      "scope": null,
+      "parent": "program",
+      "old": [],
+      "text": "\n\nfunction best10RMSet(entry, model) {\n  if (entry?.target?.assisted || isAssisted(entry?.id) || isBw({ ...entry?.target, id: entry?.id })) return null\n  let best = null\n  for (const row of metricRowsForEntry(entry, 'reps')) {\n    const sets = isSideSet(row) ? [row.sides.L, row.sides.R] : [row]\n    for (const set of sets) {\n      if (!set?.done) continue\n      const estimate = estimateSet({ w: Number(set.w), r: Number(set.r), rir: rirOf(set), done: true }, model)\n      // High-repetition estimates are visible in the workout, but cannot set a strength PR.\n      if (estimate?.pr_eligible && (best == null || estimate.value > best.value)) best = estimate\n    }\n  }\n  return best\n}\n\nexport function best10RMFor(history, id, model) {\n  let best = null\n  for (const workout of history?.workouts || []) {\n    for (const entry of workout.entries || []) {\n      if (entry.id !== id) continue\n      const candidate = best10RMSet(entry, model)\n      if (candidate && (!best || candidate.value > best.value)) {\n        best = { d: workout.d, w: candidate.weight, r: candidate.reps, value: candidate.value }\n      }\n    }\n  }\n  return best\n}\n\n",
+      "leading": true,
+      "trailing": true,
+      "before": "2dc6082c1208756ccab27b2f",
+      "after": "9121297094d34573e90a1b8f"
+    },
+    {
       "scope": null,
       "parent": "program",
       "old": [],
@@ -1396,14 +1419,14 @@
   ],
   "frontend/src/views/Workout.jsx": [
     {
-      "scope": "import_statement:'../lib/onerm.ts'",
-      "parent": "named_imports",
+      "scope": null,
+      "parent": "program",
       "old": [],
-      "text": " best1RM, ",
+      "text": "\nimport { best10RMFor } from '../lib/tenrm.js'\n",
       "leading": true,
       "trailing": true,
-      "before": "3aaadda7735da53cd9daba06",
-      "after": "be0f24f919e77a9f579bfc8a"
+      "before": "f225d6f9e30c9ce18759824a",
+      "after": "530b536b8f8299a9e5b8a2a0"
     },
     {
       "scope": "function_declaration:ExerciseBlock",
@@ -1421,7 +1444,7 @@
       "old": [
         "7c5dfc6658fa534f071e30a8"
       ],
-      "text": "\n    const metric = tr?.by === 'e1rm' ? 'e1RM' : tr?.by === 'w' && tr.dir ? S.unit : ''\n    return tr ? <span style={metric ? { insetInlineEnd: 'auto', left: '50%', transform: 'translateX(-50%)', bottom: -11, whiteSpace: 'nowrap' } : undefined}\n      className={'settrend ' + (tr.dir > 0 ? 'up' : tr.dir < 0 ? 'down' : 'same')} aria-hidden=\"true\">{trendGlyph(tr)}{metric && ' ' + metric}</span> : null\n  ",
+      "text": "\n    const metric = tr?.by === 'e1rm' ? 'RM' : tr?.by === 'w' && tr.dir ? S.unit : ''\n    return tr ? <span style={metric ? { insetInlineEnd: 'auto', left: '50%', transform: 'translateX(-50%)', bottom: -11, width: 'max-content', fontSize: '10px', whiteSpace: 'nowrap' } : undefined}\n      className={'settrend ' + (tr.dir > 0 ? 'up' : tr.dir < 0 ? 'down' : 'same')} aria-hidden=\"true\">{trendGlyph(tr)}{metric && ' ' + metric}</span> : null\n  ",
       "leading": true,
       "trailing": true
     },
@@ -1453,7 +1476,7 @@
         "537e9e5d6b7bb8cb526bd482",
         "bb2b11cb78595213702552a2"
       ],
-      "text": "\n  // Loaded sets have their own header toggle, independent of the profile's row reference.\n  const loaded = mode === 'reps' && !bandsHere && !isAssisted(entry.id) && bestHist > 0\n  const heaviest = loaded || S.logRef === 'best' ? bestSetFor(H, entry.id, mode, meaning) : null\n  const toggleEstimate = loaded && heaviest?.set.w > 0\n  const strongest = toggleEstimate\n    ? best1RM(recordHistory(H, entry.id), entry.id, formulaOf(S), meaning) : null\n  const estimate = estimateId === entry.id ? strongest : null\n  ",
+      "text": "\n  // Loaded sets have their own header toggle, independent of the profile's row reference.\n  const loaded = mode === 'reps' && !bandsHere && !isAssisted(entry.id) && bestHist > 0\n  const heaviest = loaded || S.logRef === 'best' ? bestSetFor(H, entry.id, mode, meaning) : null\n  const toggleEstimate = loaded && heaviest?.set.w > 0\n  const records = toggleEstimate ? recordHistory(H, entry.id) : null\n  const ten = toggleEstimate ? best10RMFor(historyAs(records, entry.id, meaning), entry.id, e10Model) : null\n  const estimate = estimateId === entry.id ? ten : null\n  const estimateLabel = estimate ? '≈ 10RM ' + fmtNum(estimate.value) + ' ' + S.unit : ''\n  ",
       "leading": true,
       "trailing": true
     },
@@ -1483,7 +1506,7 @@
       "old": [
         "8971a99368cf77b5d9a9fbd3"
       ],
-      "text": "estimate ? 'e1RM' : refBest ? t('Best set') : t('Last time')"
+      "text": "estimate ? estimateLabel : refBest ? t('Best set') : t('Last time')"
     },
     {
       "scope": "function_declaration:ExerciseBlock",
@@ -1491,7 +1514,7 @@
       "old": [
         "018c6f6fb8e6c3273bf220e5"
       ],
-      "text": "toggleEstimate && !strongest ? '' : toggleEstimate ? (estimate ? t('Show your best set instead') : 'e1RM') : refBest ? t('Show last time instead') : t('Show your best set instead')"
+      "text": "toggleEstimate && !ten ? '' : toggleEstimate ? (estimate ? t('Show your best set instead') : '10RM') : refBest ? t('Show last time instead') : t('Show your best set instead')"
     },
     {
       "scope": "function_declaration:ExerciseBlock",
@@ -1499,7 +1522,7 @@
       "old": [
         "2c35737138934f456f85a963"
       ],
-      "text": "\n    if (best && toggleEstimate && !strongest) return <span className=\"tag nocap\" title={accessible}>{t('Best:')} {values[0]}</span>\n    return <button type=\"button\" className={best ? 'tag nocap wk-best-set' : 'refline'}\n      title={accessible + '. ' + action} aria-label={accessible + '. ' + action}\n      onClick={() => best && toggleEstimate ? setEstimateId(estimate ? null : entry.id) : update(s => { s.logRef = best ? 'last' : 'best' })}>\n      <Icon name={best ? 'trophy' : 'history'} />\n      {src ? <>{(best || extra) && <span>{extra ? t('More sets last time') + ':' : estimate ? 'e1RM:' : t('Best:')}{' '}</span>}<span className=\"wk-ref-values\">{values.map((l, i) => <Fragment key={i}>{i ? ', ' : ''}<bdi className=\"wk-ref-value\" dir={isoDir(l)}>{l}</bdi></Fragment>)}</span></> : <span className=\"wk-ref-values\">{accessible}</span>}\n    </button>\n  ",
+      "text": "\n    if (best && toggleEstimate && !ten) return <span className=\"tag nocap\" title={accessible}>{t('Best:')} {values[0]}</span>\n    return <button type=\"button\" className={best ? 'tag nocap wk-best-set' : 'refline'}\n      title={accessible + '. ' + action} aria-label={accessible + '. ' + action}\n      onClick={() => best && toggleEstimate ? setEstimateId(estimate ? null : entry.id) : update(s => { s.logRef = best ? 'last' : 'best' })}>\n      <Icon name={best ? 'trophy' : 'history'} />\n      {src ? <>{(best || extra) && <span>{extra ? t('More sets last time') + ':' : estimate ? estimateLabel + ' ·' : t('Best:')}{' '}</span>}<span className=\"wk-ref-values\">{values.map((l, i) => <Fragment key={i}>{i ? ', ' : ''}<bdi className=\"wk-ref-value\" dir={isoDir(l)}>{l}</bdi></Fragment>)}</span></> : <span className=\"wk-ref-values\">{accessible}</span>}\n    </button>\n  ",
       "leading": true,
       "trailing": true
     },
@@ -1565,38 +1588,13 @@
   "frontend/src/views/Workout.test.jsx": [
     {
       "scope": "expression_statement:'the reference line: last time or best set'",
-      "parent": "string",
-      "old": [
-        "b8de3ca47e5d44a753c891a2"
-      ],
-      "text": "toggles the heaviest set and the source of the highest e1RM locally"
-    },
-    {
-      "scope": "expression_statement:'the reference line: last time or best set'",
       "parent": "statement_block",
       "old": [
-        "e6cd91375ecc2d8cefa6c8be",
-        "7c9f0b501375f2190318e3cc",
-        "6df3aeb261f21d9e93a18b7c",
-        "bbc7d291430c376dae057fcc",
-        "8c65373fe14c13870caf802f",
-        "4df52486e05b9b9b966cb5a8"
+        "93e3d6f7738b54365900097b"
       ],
-      "text": "\n    const workouts = [history[0], session('2026-08-20', 'A', 80, 3), session('2026-08-21', 'A', 75, 12), ...history.slice(1)]\n    await mount([exercise('plain-bench', [false], { rid: 'A' })], 0, { workouts, logRef: 'last' })\n    ",
+      "text": "\n\n  it('toggles the heaviest set and the highest estimated 10RM with its source locally', async () => {\n    const workouts = [history[0], session('2026-08-20', 'A', 80, 3), session('2026-08-21', 'A', 75, 12), ...history.slice(1)]\n    await mount([exercise('plain-bench', [false], { rid: 'A' })], 0, { workouts, logRef: 'last' })\n    expect(line().textContent).toBe('Best: 80×5')\n    await click(line())\n    expect(line().textContent).toBe('≈ 10RM 78.8 kg · 75×12')\n    expect(container.querySelector('.refline').textContent).toBe('55×8')\n    await click(line())\n    expect(line().textContent).toBe('Best: 80×5')\n    expect(mocks.S.logRef).toBe('last')\n  })\n\n  it('shows the curl estimate with the recorded weight and reps', async () => {\n    const workouts = [session('2026-08-10', 'A', 14, 7)]\n    workouts[0].entries[0].sets[0].rir = 0\n    await mount([exercise('plain-bench', [false])], 0, { workouts })\n    await click(line())\n    expect(line().textContent).toBe('≈ 10RM 13 kg · 14×7')\n  })\n\n  it('keeps the heaviest set without a toggle when no 10RM is available', async () => {\n    await mount([exercise('plain-bench', [false])], 0, { workouts: [history[0]], oneRmFormula: 'epley' })\n    expect(container.querySelector('.wk-best-set')).toBeNull()\n    expect(container.textContent).toContain('Best: 80×5')\n  })\n\n  ",
       "leading": true,
       "trailing": true
-    },
-    {
-      "scope": "expression_statement:'the reference line: last time or best set'",
-      "parent": "statement_block",
-      "old": [
-        "6df3aeb261f21d9e93a18b7c"
-      ],
-      "text": "\n    await click(line())\n    expect(line().textContent).toBe('e1RM: 75×12')\n    expect(container.querySelector('.refline').textContent).toBe('55×8')\n    await click(line())\n    expect(line().textContent).toBe('Best: 80×5')\n    ",
-      "leading": true,
-      "trailing": true,
-      "before": "a2fdc29cdf0930004897301e",
-      "after": "fc51ff9cf8177b9cea9f0204"
     },
     {
       "scope": "expression_statement:'the reference line: last time or best set'",
@@ -1668,7 +1666,7 @@
       "old": [
         "a2fdc29cdf0930004897301e"
       ],
-      "text": "expect(line().textContent).toBe('e1RM: 80×5')",
+      "text": "expect(line().textContent).toBe('≈ 10RM 60 kg · 60×10')",
       "before": "8c65373fe14c13870caf802f",
       "after": "2a6611d9a19d6a15220f93e9"
     },
@@ -1712,7 +1710,7 @@
       "old": [
         "2c0d8df0de820924de83c709"
       ],
-      "text": "^e1RM \\(.+\\): 80×5\\. Show your best set instead$"
+      "text": "^≈ 10RM 60 kg \\(.+\\): 60×10\\. Show your best set instead$"
     }
   ],
   "frontend/src/views/Workout.set-trend.test.jsx": [
@@ -1730,7 +1728,7 @@
       "old": [
         "91e25d54d503a2a2245dc65c"
       ],
-      "text": "'↑ e1RM'"
+      "text": "'↑ RM'"
     },
     {
       "scope": "expression_statement:'set vs last time in the workout (#907)'",
