@@ -1,4 +1,4 @@
-import { bindings, defineConfig, exports } from "cf/config";
+import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 // Production is the existing personal deployment. Its Worker and Durable Object names
 // identify the existing runtime and SQLite state.
@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
         AccountDO: exports.durableObject({ storage: "sqlite" }),
         ProfileDO: exports.durableObject({ storage: "sqlite" }),
       },
+      // Nightly profile backup. Only the Worker that owns the storage runs it.
+      ...(canonical ? { triggers: [triggers.scheduled({ schedule: "45 2 * * *" })] } : {}),
       env: {
         ALLOW_GUEST: bindings.text("true"),
         FIRST_USER_ADMIN: bindings.text("false"),
@@ -33,6 +35,7 @@ export default defineConfig(({ mode }) => {
         ...(canonical ? {
           APP_ORIGIN: bindings.text(appOrigin),
           RP_ID: bindings.text(new URL(appOrigin).hostname),
+          BACKUPS: bindings.r2({ name: "opengym-backups" }),
         } : {}),
         MEDIA: bindings.r2({
           name: personal ? "opengym" : "opengym-media",

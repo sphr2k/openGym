@@ -1,4 +1,5 @@
 import { AccountDO } from "./accounts.js";
+import { backUpProfiles } from "./backup.js";
 import { handleMcp } from "./mcp.js";
 import { ProfileDO } from "./profile.js";
 import { json, BODY_LIMIT } from "./protocol.js";
@@ -51,6 +52,9 @@ function corsHeaders(origin, own, isPreflight) {
 }
 
 export default {
+  async scheduled(controller, env) {
+    await backUpProfiles(env, new Date(controller.scheduledTime));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
