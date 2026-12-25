@@ -78,7 +78,7 @@ test("two concurrent writers serialize at SQLite pointer commit and return curre
   assert.ok(f.alarms.some(x=>typeof x==="number")); // Armed before first PUT.
 });
 
-test("staging failure rolls back SQLite current pointer and history atomically",async()=>{
+test("a failed snapshot commit rolls back SQLite current pointer and history atomically",async()=>{
   const f=fixture("fault");
   assert.equal((await f.profile.fetch(req(profileState([{id:"old"}]),0))).status,200);
   const previous=f.db.prepare("SELECT * FROM profile_meta").get();

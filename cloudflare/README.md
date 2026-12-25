@@ -80,24 +80,16 @@ one-shot conversion into R2 snapshots and SQLite pointers **before** this
 Worker is deployed ([#6](https://github.com/sphr2k/openGym/issues/6)).
 Code rollback does not automatically restore a previous storage format.
 
-## Cloudflare CLI modes
+## Cloudflare CLI
 
-Project configuration lives in cloudflare/cloudflare.config.ts. Use the new
+Project configuration lives in cloudflare/cloudflare.config.ts. Use the
 Cloudflare CLI (cf) for builds, development, and deployments. The generated
 wrangler.config.ts is only the internal bundler adapter.
 
-The default mode targets Worker opengym-cloudflare and R2 bucket
-opengym-media. Explicit --mode production targets the existing personal Worker
-opengym-mcp and the private R2 bucket opengym. The personal Worker
-binds to the SQLite-backed AccountDO and ProfileDO namespaces on opengym.
-The default Worker keeps its own namespaces. Deploy the browser app at its
-existing Passkey origin, https://opengym.janwerner.de, with
-`cf deploy --mode canonical`. This mode deploys to `opengym`, keeps its existing
-storage and serves the app through the Access-protected custom domain.
-The MCP Worker serves its custom domain with workers.dev disabled.
-
-Use `cf deploy --mode canonical` from `cloudflare/` for the PWA. The cf dev server
-normally listens on port 8787.
+There is one setup: the Worker `opengym` with its two Durable Objects, the private R2
+bucket `opengym` and the backup bucket `opengym-backups`. `cf deploy` from `cloudflare/`
+deploys it. `cf dev` normally listens on port 8787 and keeps all data local. To sign in there with a
+browser, put `APP_ORIGIN=http://localhost:8787` and `RP_ID=localhost` into `cloudflare/.dev.vars`.
 
 ## Local development
 
@@ -219,18 +211,17 @@ GitHub Actions yourself.
 - Pairing requires a fresh WebAuthn assertion, not just a browser session. The one-use verification and code state live in AccountDO SQLite, not Worker memory.
 - The official phone holds the bearer token and polls /api/data/rev; it needs no new API library or mobile build.
 - The current integration fixture validates real WebAuthn registration and proof, iPhone pairing, two profile writes, stale write rejection and reload under cf dev.
-- **Still required before production**: real iOS end-to-end acceptance, independently verified backup/restore, optional/admin/watch/recovery routes and full security review.
+- **Still open**: real iOS end-to-end acceptance, independently verified backup/restore, optional/admin/watch/recovery routes and full security review.
 
 The source-repository [Issues](https://github.com/sphr2k/openGym/issues) and relevant PRs are the authoritative acceptance backlog. Do not create parallel specifications or silently switch the client to a different sync protocol.
 
-## Personal production deployment and PWA
+## Personal deployment
 
-The personal openGym PWA and its MCP endpoint use the same
-AccountDO, ProfileDO and R2 storage. They use distinct Worker deployments and hostnames:
+One Worker, `opengym`, serves two hostnames. workers.dev and preview URLs are off.
 
 - `opengym.janwerner.de` serves the Access-protected PWA and API.
-- `opengym-mcp.janw.eu` is the custom domain on the `opengym-mcp` Worker. All paths
-  except `/mcp` return 404, including `/`, `/api/*`, and browser registration.
+- `opengym-mcp.janw.eu` serves only `/mcp`. All other paths return 404, including `/`,
+  `/api/*`, and browser registration.
   `/mcp` requires the 32-byte random `MCP_UPSTREAM_TOKEN` secret. Cloudflare
   MCP Portal checks user OAuth/Access before sending that bearer to the Worker.
 
@@ -250,26 +241,20 @@ a save. `dry_run` previews without writing, and `delete_routine` needs `confirm:
 The MCP transport is the SDK v1 stateless Streamable HTTP transport (JSON answers), the same
 SDK `mcp/` uses; `npm ci --prefix mcp` is needed to build. It fails closed if there is not
 exactly one active profile.
-The custom domain is attached as Cloudflare account configuration; avoid applying
-browser Access policies to this MCP hostname (the portal cannot complete those
+Both custom domains are attached as Cloudflare account configuration. Avoid applying
+browser Access policies to the MCP hostname (the portal cannot complete those
 interactive Access challenges). Protect `/mcp` with its bearer instead.
 
-For the initial migration, deploy the merged app once with
-`cd cloudflare && cf deploy --mode production --secrets-file /private/mcp-secret.json`
-(using an `MCP_UPSTREAM_TOKEN` key), and attach the Custom Domain to the
-existing production Worker. Rotate the Portal upstream's credential to match and
-synchronize MCP capabilities (the Portal only lists the write tools after that). Do not put the bearer in Git or a CLI argument.
+`MCP_UPSTREAM_TOKEN` has the same value as the Portal's credential for this server. To rotate
+it, change both. Do not put the bearer in Git or a CLI argument.
 
-**Automatic Builds:** the `opengym-mcp` Workers Builds project
-watches `main` on `sphr2k/openGym`, with repository root `/` and:
+**Automatic Builds:** Workers Builds watches `main` on `sphr2k/openGym`, with repository
+root `/`, and deploys every merge:
 
 ~~~text
-Build:   bash scripts/cloudflare-staging-build.sh
-Deploy:  npm run deploy:staging --prefix cloudflare
+Build:   bash scripts/cloudflare-build.sh
+Deploy:  npm run deploy --prefix cloudflare
 ~~~
-
-These build commands target the MCP Worker. The canonical
-PWA on `opengym` uses its own deployment.
 
 ### Nightly backup
 
@@ -287,15 +272,3 @@ rules delete them by age; `scripts/buckets.py` in `sphr2k/cloud` sets those rule
 
 Photos and videos, passkeys and the server's private sync notes are not in the backup.
 Deleting an account does not delete its copies; they expire with these rules.
-
-### Existing resource identities
-
-The `production`, `staging` and `canonical` modes bind `MEDIA` to the private
-`opengym` R2 bucket. The SQLite Durable Objects on the `opengym` Worker hold
-account data and profile snapshot pointers. `staging` remains a compatibility
-alias for existing build jobs.
-
-The app hostname serves the PWA and `/api` on the same origin. The MCP hostname
-continues to serve only `/mcp`. Install the app from the browser's home-screen
-menu after signing in to both Access and openGym. This change does not revoke
-sessions, change Access policies or repair an expired browser session.

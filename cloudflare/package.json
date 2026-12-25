@@ -8,8 +8,7 @@
     "test": "node --test test/*.test.mjs",
     "check": "npm run build && npm run test",
     "test:integration": "node test/local-worker.mjs",
-    "build:staging": "cf build --mode staging",
-    "deploy:staging": "cf deploy --mode staging"
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
