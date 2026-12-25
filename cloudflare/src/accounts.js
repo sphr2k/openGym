@@ -234,7 +234,7 @@ export class AccountDO {
     }
     // Internal-only identity lookup for the read-only MCP gateway. The public Worker
     // blocks /_internal/*, and the MCP route separately requires a long random secret.
-    // The staging profile may not have owner/admin flags (FIRST_USER_ADMIN=false).
+    // The profile may not have owner/admin flags (FIRST_USER_ADMIN=false).
     // Fail closed unless there is exactly one active profile to avoid data leakage.
     if (route === "GET /_internal/mcp-owner") {
       const users = this.sql.exec("SELECT id FROM users WHERE disabled=0 LIMIT 2").toArray();

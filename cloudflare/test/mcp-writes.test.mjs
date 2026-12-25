@@ -188,6 +188,6 @@ test('auth and owner failures are unchanged for write tools', async () => {
   assert.equal((await call(noOwner, {authorization:'Bearer ' + 'a'.repeat(64)})).status, 503)
   const empty = {...env, PROFILES: {getByName: () => ({fetch: async req => new URL(req.url).pathname === '/api/data' ? Response.json({state: null, rev: 0}) : Response.json({workouts: []})})}}
   assert.equal((await call(empty, {authorization:'Bearer ' + 'a'.repeat(64)})).status, 503)
-  const app = await worker.fetch(new Request('https://staging.example/mcp', {method:'POST'}), active, {})
+  const app = await worker.fetch(new Request('https://gym.example/mcp', {method:'POST'}), active, {})
   assert.equal(app.status, 404)
 })

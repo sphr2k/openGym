@@ -7,7 +7,7 @@ const url = 'https://opengym-mcp.janw.eu/mcp'
 const active = {MCP_HOSTNAME:'opengym-mcp.janw.eu', MCP_UPSTREAM_TOKEN:'a'.repeat(64)}
 
 test('MCP host is isolated from the app, and app host refuses /mcp', async () => {
-  const app = await worker.fetch(new Request('https://staging.example/mcp'),active,{})
+  const app = await worker.fetch(new Request('https://gym.example/mcp'),active,{})
   const missing = await worker.fetch(new Request('https://opengym-mcp.janw.eu/'),active,{})
   const appApi = await worker.fetch(new Request('https://opengym-mcp.janw.eu/api/config'),active,{})
   assert.equal(app.status,404)

@@ -58,17 +58,6 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
-    // Fail closed on an incomplete staging configuration; this control also
-    // protects static assets and prevents anyone from registering publicly.
-    // Do not enable it in the regular user-facing Worker deployment.
-    if (env.STAGING_LOCKED === "true") {
-      const supplied = request.headers.get("x-opengym-stage-key");
-      if (typeof env.STAGING_API_KEY !== "string" ||
-          !supplied || supplied !== env.STAGING_API_KEY) {
-        return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
-      }
-    }
-
     // The same Worker serves the browser app and the MCP portal on distinct hosts.
     // On the MCP host, never expose any app assets or user/password/passkey routes.
     // On the app host, /mcp must not bypass its existing Cloudflare Access policy.
