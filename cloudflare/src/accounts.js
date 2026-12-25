@@ -242,6 +242,8 @@ export class AccountDO {
         return json({error:"MCP requires exactly one active profile"},503);
       return json({id:users[0].id});
     }
+    if (route === "GET /_internal/users")
+      return json({ids:this.sql.exec("SELECT id FROM users ORDER BY created").toArray().map(u=>u.id)});
     if (route === "GET /_internal/health") {
       const row = this.queryOne("SELECT COUNT(*) AS n FROM users");
       const last = Number(this.queryOne("SELECT value FROM meta WHERE key='last_health'")?.value || 0);

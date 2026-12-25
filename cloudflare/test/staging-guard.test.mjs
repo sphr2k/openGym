@@ -109,3 +109,14 @@ test("canonical mode uses the existing Passkey domain and personal storage", () 
   assert.equal(canonical.env.PROFILES.worker, canonical.name);
   assert.equal(canonical.env.MEDIA.name, "opengym");
 });
+
+test("only the canonical Worker runs the nightly backup", () => {
+  const canonical = cfConfig({mode:"canonical",isPreview:false}).worker;
+  assert.equal(canonical.triggers.length, 1);
+  assert.equal(canonical.env.BACKUPS.name, "opengym-backups");
+  for (const mode of ["production", "staging", undefined]) {
+    const other = cfConfig({mode,isPreview:false}).worker;
+    assert.equal(other.triggers, undefined);
+    assert.equal(other.env.BACKUPS, undefined);
+  }
+});

@@ -271,6 +271,23 @@ Deploy:  npm run deploy:staging --prefix cloudflare
 These build commands target the MCP Worker. The canonical
 PWA on `opengym` uses its own deployment.
 
+### Nightly backup
+
+The `opengym` Worker copies every profile to the private R2 bucket `opengym-backups`
+each night at 02:45 UTC. Each copy is the same file that Settings → Data & backup →
+**Export backup (JSON)** saves, so **Import backup** in the app restores it. Download one with:
+
+~~~sh
+cf r2 objects get daily/<date>/<user-id>.json --bucket-name opengym-backups > backup.json
+~~~
+
+Copies are kept for 7 days under `daily/`, the Sunday copy for 5 weeks under `weekly/`, and
+the copy from the first of the month for 12 months under `monthly/`. The bucket's lifecycle
+rules delete them by age; `scripts/buckets.py` in `sphr2k/cloud` sets those rules.
+
+Photos and videos, passkeys and the server's private sync notes are not in the backup.
+Deleting an account does not delete its copies; they expire with these rules.
+
 ### Existing resource identities
 
 The `production`, `staging` and `canonical` modes bind `MEDIA` to the private
