@@ -68,7 +68,7 @@ the server's stderr.
 
 ## Cloudflare Worker deployment
 
-The Cloudflare staging application serves Streamable HTTP MCP at `/mcp` on
+The Cloudflare Worker serves Streamable HTTP MCP at `/mcp` on
 a dedicated hostname that routes to the **same Worker** as the app. It serves the same tools
 as this server (`buildServer()` in `src/server.js`), reads and writes the existing Profile
 Durable Object and uses no local files or separate data store. The write tools
