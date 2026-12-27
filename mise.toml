@@ -1,0 +1,41 @@
+[tools]
+node = "24"
+
+[tasks.apply]
+description = "Put the overlay on the upstream submodule"
+run = "node overlay.ts apply"
+
+[tasks.capture]
+description = "Save edits made in upstream/ as overlay files"
+run = "node overlay.ts capture"
+
+[tasks.upgrade]
+description = "Move upstream to its latest commit, or to the given ref"
+run = "node overlay.ts upgrade"
+
+[tasks.install]
+run = [
+  "npm ci --no-audit --no-fund",
+  "node overlay.ts apply",
+  "npm ci --prefix upstream/frontend --ignore-scripts --no-audit --no-fund",
+  "npm ci --prefix upstream/mcp --ignore-scripts --no-audit --no-fund",
+  "npm ci --prefix worker --ignore-scripts --no-audit --no-fund",
+]
+
+[tasks.check]
+description = "Types, all frontend tests and the Worker's tests"
+depends = ["install"]
+run = [
+  "npm run typecheck --prefix upstream/frontend",
+  "node upstream-tests.ts",
+  "npm test --prefix worker",
+]
+
+[tasks.build]
+description = "Build the Worker as Workers Builds does"
+run = "./build.sh"
+
+[tasks.dev]
+description = "Run the built Worker locally on port 8787"
+dir = "worker"
+run = "npm run dev"

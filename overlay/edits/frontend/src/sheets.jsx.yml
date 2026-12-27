@@ -1,0 +1,88 @@
+- top: import { recordHistory } from './lib/record-period.js'
+
+- top: import { progressionRepRange, forecastRirOf } from './lib/adaptive-progression.js'
+
+- find: = best1RM(st, ex.
+  replace: = best1RM(recordHistory(st, ex.id), ex.
+
+- find: ), [st.workouts, exId, st.volumeWarmups
+  replace: ", { perGym: !placeOn }), [st.workouts, exId, st.volumeWarmups, st.exGym, st.activeEquipId, st.active?.gym, placeOn"
+
+- find: |-
+    const e1Best = useMemo(() => Math.max(0, ...h.e1rmPoints.map(p => p.y)), [h])
+    const relBest = useMemo(() => Math.max(0, ...rel.map(p => p.y)), [rel])
+  replace: |-
+    const e1Best = h.e1rmBest
+    const relBest = Math.max(0, ...rel.map(p => p.y))
+    const best = onRel ? relBest : onE1 ? e1Best : h.best
+
+- find: <div className="small row
+  replace: '{best > 0 && <div className="small row'
+
+- find: |-
+    {t('Best:')} <b className="accent">{onRel ? fmtNum(relBest) + ' % BW' : fmtNum(onE1 ? e1Best : h.best) + ' ' + (onE1 ? st.unit : unit)}</b>
+    </div>
+  replace: |-
+    {t('Best:')} <b className="accent">{fmtNum(best)} {onRel ? '% BW' : onE1 ? st.unit : unit}</b>
+    </div>}
+    {h.comeback?.since && !onRel && !onE1 && <div className="small dim" style={{ margin: '0 0 6px' }}>
+    {t('Since your comeback on {0}: {1}% of your best ({2})', fmtDate(h.comeback.since, true), h.comeback.pct, fmtNum(h.comeback.value) + ' ' + unit)}
+    </div>}
+
+- find: = 'triple' |
+  replace: = 'forecast' || policy === 'triple' |
+
+- find: ", 'wendler'"
+  replace: ", 'forecast', 'wendler'"
+
+- find: |-
+    const range = climbsRange(active) ? normalizeRepRange(c.reps, c.repsMin, stride) : null
+    const epleyEligible = mode === 'reps' && !isBw({ ...c, id: ex.id }) && !tmRule && (active === 'linear' || climbsRange(active))
+  replace: |-
+    const range = climbsRange(active) ? progressionRepRange(active, c, stride) : null
+    const epleyEligible = mode === 'reps' && !isBw({ ...c, id: ex.id }) && !tmRule && (active === 'linear' || (active !== 'forecast' && climbsRange(active)))
+
+- find: .normalizeRepRange(next.reps, next.repsMin, stride
+  replace: .progressionRepRange(picked, next, stride
+
+- find: value={c.reps ?
+  replace: "value={active === 'forecast' && c.repsMin == null ? range.reps : c.reps ?"
+
+- find: "{/* Where triple progression stops adding sets; the Sets above are where it starts. */}"
+  after: |-
+    {active === 'forecast' && <Stepper label={t('Target RIR')} value={forecastRirOf(c)} step={1} min={0} max={5} decimal={false}
+      onChange={v => setC(x => ({ ...x, forecastRir: v }))} />}
+
+- find: |-
+    return climbsRange(policyFor({ ...cfg, id: ex.id }, routine, modeOf({ ...cfg, id: ex.id }), profileRule(st)))
+      ? { ...cfg, ...normalizeRepRange(cfg.reps, cfg.repsMin, isPerSide(cfg) ? 2 : 1) }
+  replace: |-
+    const policy = policyFor({ ...cfg, id: ex.id }, routine, modeOf({ ...cfg, id: ex.id }), profileRule(st))
+    return climbsRange(policy)
+      ? { ...cfg, ...progressionRepRange(policy, cfg, isPerSide(cfg) ? 2 : 1) }
+
+- find: |-
+    return m === 'reps' && climbsRange(policyFor({ ...next, id: ex.id }, routine, 'reps', profileRule(st)))
+      ? { ...next, ...normalizeRepRange(next.reps, next.repsMin, isPerSide(next) ? 2 : 1) }
+  replace: |-
+    const policy = policyFor({ ...next, id: ex.id }, routine, 'reps', profileRule(st))
+    return m === 'reps' && climbsRange(policy)
+      ? { ...next, ...progressionRepRange(policy, next, isPerSide(next) ? 2 : 1) }
+
+- find: if (c.inc > 0) prog.inc = c.inc
+  after: if (mode === 'reps' && activePolicy === 'forecast' && forecastRirOf(c) > 0) prog.forecastRir = forecastRirOf(c)
+
+- find: "| climbsRange(activePolicy)"
+  replace: "| (activePolicy !== 'forecast' && climbsRange(activePolicy))"
+
+- find: normalizeRepRange(reps, c.repsMin
+  replace: progressionRepRange(activePolicy, { ...c, reps }
+
+- find: date, time)
+  replace: date, time, Date.now())
+
+- find: .prs && w.prs.includes
+  replace: .prs?.includes
+
+- find: .prs && w.prs.length
+  replace: .prs?.length

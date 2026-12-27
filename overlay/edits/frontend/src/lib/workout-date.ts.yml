@@ -1,0 +1,31 @@
+- top: import { workoutRecords } from './tenrm.js'
+
+- find: best = new Map()
+  replace: "previous: Workout[] = []"
+
+- find: |-
+    const kept = []
+    let trains = false
+    for (const e of w.entries || []) {
+      if (!ids.has(e.id)) continue
+      trains = true
+      const top = bestWeightForEntry(e)
+      // Leads everything dated before it. The running best grows whether or not a badge is
+      // written, so a session that cannot gain one still raises the bar for the next. "Leads"
+      // is the finish sheet's own test (beatsWeight): on an assistance machine the record is the
+      // least help, so there a lighter load leads (issue #232).
+      const leads = beatsWeight(e.id, top, best.get(e.id) || 0)
+      if (leads) best.set(e.id, top)
+      if (leads && (w === moved || had.includes(e.id))) kept.push(e.id)
+  replace: |-
+    if (w !== moved && !had.some(id => ids.has(id))) {
+      previous.push(w)
+      return w
+
+- find: if (!trains) return w
+  replace: |-
+    const entries = (w.entries || []).filter(e => ids.has(e.id))
+    const leading = entries.length ? workoutRecords({ workouts: previous }, entries, w) : []
+    previous.push(w)
+    if (!entries.length) return w
+    const kept = leading.filter(id => w === moved || had.includes(id))

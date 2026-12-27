@@ -1,0 +1,4 @@
+- top: import { liveDevice } from '../lib/live-device.js'
+
+- find: "const body = { state: S, stamped: !(legacy && legacy.owner === get().user?.id) }"
+  after: Object.assign(body, liveDevice())

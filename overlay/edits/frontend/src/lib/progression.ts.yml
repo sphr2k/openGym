@@ -1,0 +1,73 @@
+- top: import { progressionRepRange, sessionLoad, withRows, forecastSessions, forecastStart, forecastPrescription, mixedLoadHold, doubleJumpTooLarge, excessiveJumpHold, guardsJumps } from './forecast-progression.ts'
+
+- find: linear', 'greyskull', 'double', 'steady', 'triple', 'undulating', 'density', 'ladder', 'time
+  replace: linear', 'greyskull', 'double', 'steady', 'forecast', 'triple', 'undulating', 'density', 'ladder', 'time
+
+- find: linear', 'greyskull', 'double', 'steady', 'triple', 'undulating', 'density', 'ladder', 'wendler
+  replace: linear', 'greyskull', 'double', 'steady', 'forecast', 'triple', 'undulating', 'density', 'ladder', 'wendler
+
+- find: "steady: 'Steady double progression',"
+  after: "forecast: 'Set-adaptive progression',"
+
+- find: "steady: 'Work up a rep range one rep at a time. Every set has to hit the target before it moves, and at the top of the range the weight goes up.',"
+  after: "forecast: 'Adjust the next set based on the reps and effort you just logged.',"
+
+- find: |-
+    mode, target, goal, reps,
+    weight: loadOf(entry, sets),
+  replace: |-
+    mode, target, goal, reps,
+    ...sessionLoad(entry, sets, target, step, loadOf(entry, sets)),
+
+- find: "{ d: w.d, ...(slot ? { rid: slot } : {}), ...(entry.planned ? { planned: entry.planned } : {}), ...readSession(entry, fallback) }"
+  replace: "withRows({ d: w.d, ...(slot ? { rid: slot } : {}), ...(entry.planned ? { planned: entry.planned } : {}), ...readSession(entry, fallback) }, entry)"
+
+- find: const sessions = sessionsFor(S, cfg.id, cfg, routine?.id).filter(s => s.mode === mode)
+  replace: |-
+    const forecast = policy === 'forecast'
+    const logged = sessionsFor(S, cfg.id, cfg, routine?.id).filter(s => s.mode === mode)
+    const sessions = forecast ? forecastSessions(logged, cfg) : logged
+
+- find: if (!last) {
+  after: "  if (forecast) return forecastStart(cfg)"
+
+- find: |-
+    if (policy === 'double' || steady) {
+      const step = repStep(cfg)
+      const range = normalizeRepRange(cfg.reps || last.goal || 10, cfg.repsMin, step)
+  replace: |-
+    if (policy === 'double' || steady || forecast) {
+      const step = repStep(cfg)
+      const range = progressionRepRange(policy, { ...cfg, reps: cfg.reps || last.goal || 10 }, step)
+
+- find: const stalls = stallCount(sessions, policy)
+  before: |
+    if (forecast) return forecastPrescription(cfg, sessions, { policy, unit, inc, owned, harder, topped, toppedOut })
+    const mixed = mixedLoadHold(last, policy, unit)
+    if (mixed) return mixed
+    // Holds instead of a raise beyond the automatic-step limit.
+    const tooFar = (weight: number, next: number, extra?: Partial<Prescription>): Prescription | null =>
+      guardsJumps(S, cfg, owned) ? excessiveJumpHold(policy, unit, weight, next, extra) : null
+
+- find: |-
+    if (topped(w)) return toppedOut(w, { reps: top, sets: n, rowReps: got.map(() => top) })
+    const up = harder(w, inc)
+  after: |-
+    const held = tooFar(w, up, { reps: top, sets: n, rowReps: Array(n).fill(top) })
+    if (held) return held
+
+- find: "// Over owned bells the step is whatever the next one is: 9 → 11 is 2 kg, 18 → 19 is 1."
+  before: |-
+    const held = tooFar(w, up, { reps: top })
+    if (held) return held
+
+- find: .goal * 2
+  replace: .goal * 2 && !doubleJumpTooLarge(w, harder(w, inc), harder(w, inc * 2))
+
+- find: "const up = harder(w, dbl ? inc * 2 : inc)"
+  after: |-
+    const held = tooFar(w, up)
+    if (held) return held
+
+- find: .rowReps)) return
+  replace: .rowReps && p.policy !== 'forecast')) return

@@ -1,0 +1,78 @@
+# Upstream tests that fail on purpose: this fork changes what they check.
+# `node upstream-tests.ts --accept` renews the list, each reason is written by hand.
+scripts/check-locales.test.mjs:
+  why: The overlay translates its own strings into German only; other languages show English.
+  tests:
+    - check-locales.mjs passes the locale packs this app ships
+src/lib/csp.test.js:
+  why: web/Dockerfile allows the inline script by its hash. The Worker does not use that image.
+  tests:
+    - web Content-Security-Policy allows every inline script in index.html by its hash, and nothing inline beyond that
+src/lib/exercise-history.test.js:
+  why: The record period sorts the session times of one exercise.
+  tests:
+    - bestSetFor settles a tie by start time in one pass, without sorting the history
+src/lib/log-workout.test.js:
+  why: Badges follow the estimated 10RM and rep records, not the top load alone.
+  tests:
+    - "filed the way Finish files it into the past: confirmed weights stay; badges are held against the history around it"
+    - found in review this morning's session logged after tonight's takes tonight's badge away, as a backfill does
+    - "found in review, round 3 a session on file newer than now (another device's clock ahead) is not jumped: badges are rebuilt"
+src/lib/session-start.plan.test.js:
+  why: The set-adaptive rule sets its own reps; the test expects the routine's reps from every rule.
+  tests:
+    - a planned session opens at the plan's reps every policy at 2 × 10 after a logged 2 × 15 · prior no target · forecast
+    - a planned session opens at the plan's reps every policy at 2 × 10 after a logged 2 × 15 · prior target 10, did 15 · forecast
+    - a planned session opens at the plan's reps every policy at 2 × 10 after a logged 2 × 15 · prior target 15 · forecast
+src/lib/set-records.test.js:
+  why: The finish summary counts more reps at the same weight as a record.
+  tests:
+    - record kinds agrees with the finish summary about load PRs
+src/lib/watch-sync.muscles.test.js:
+  why: Cardio does not count as muscle load. There is no watch app here.
+  tests:
+    - muscles on the watch a burpee sends only the muscles the map draws, no "cardiovascular system" row
+src/views/Workout.noprog-session.test.jsx:
+  why: '"Add exercise" is in the workout menu, not below the exercises.'
+  tests:
+    - don’t count the whole workout for progression an exercise added afterwards joins it
+    - don’t count the whole workout for progression an exercise added to a routine session is marked as added there
+    - don’t count the whole workout for progression without it, an exercise kept out on its own is not passed on to one added after it
+src/views/Workout.remove.test.jsx:
+  why: '"Remove exercise" is in the exercise menu, not below the exercises.'
+  tests:
+    - active-session exercise removal disables removal for the whole duration of a timed hold
+    - active-session exercise removal does not mutate before confirmation, leaves state unchanged on Cancel, and removes on Confirm
+    - active-session exercise removal uses the selected superset member occurrence rather than its exercise id
+src/views/Workout.set-trend.test.jsx:
+  why: The trend mark names what it compares (kg or RM).
+  tests:
+    - set vs last time in the workout (#907) counts the bands when every one has a resistance
+    - set vs last time in the workout (#907) marks the finished work sets only, with a spoken label
+src/views/Workout.test.jsx:
+  why: The end of the workout has only move and finish buttons, last time sits under each set, and the best set is a pill in the header.
+  tests:
+    - Workout add exercise flow inserts after the complete current superset without splitting the group
+    - Workout add exercise flow inserts after the current unit and leaves the inserted exercise selected after completion in a freestyle session
+    - Workout add exercise flow inserts after the current unit and leaves the inserted exercise selected after completion in a planned session
+    - Workout set completion flow auto-captures a completed weighted exercise without prompting, leaving navigation to Next
+    - Workout set completion flow auto-captures superset members without prompting, then leaves the completed unit for Next
+    - active exercise swap control opens the swap flow for the selected duplicate occurrence
+    - active workout whole-unit move controls disables both moves while a work timer can still write by index
+    - active workout whole-unit move controls moves the selected contiguous group as one unit without changing its metadata
+    - active workout whole-unit move controls shows labelled controls and moves the selected standalone exercise one unit
+    - adding an exercise to a block kept out of progression builds an exercise added to a workout logged into the past from the history before its day
+    - adding an exercise to a block kept out of progression does not pass on an exercise kept out by hand for today (its ⋯ menu)
+    - adding an exercise to a block kept out of progression is kept out too, at the numbers typed for it
+    - adding an exercise to a block kept out of progression still progresses when the block is a regular routine's
+    - "the reference line: last time or best set isolates every set from the text around it"
+    - "the reference line: last time or best set names the switch a tap makes"
+    - "the reference line: last time or best set reads last time in this routine by default, and the best set once switched"
+    - "the reference line: last time or best set reads the history before the day of a workout logged into the past"
+    - "the reference line: last time or best set says how long ago, counted from the day the session is logged on"
+    - "the reference line: last time or best set stays on the card when there is no best set in this mode yet, and still switches back"
+    - workout compact view keeps those same elements in list mode (the strip is compact-only)
+    - "workout controls: the more menu and the set menu brings the legacy button rows back per switch"
+    - "workout controls: the more menu and the set menu with skip completed on, Next hops over a finished exercise; off, it steps to it"
+    - workout focus view clears an inspected set pointer before the Focus bottom swap button
+    - workout focus view clears set pointers after an exercise move changes entry indexes

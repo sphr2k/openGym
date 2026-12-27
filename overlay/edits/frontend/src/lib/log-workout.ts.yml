@@ -1,0 +1,10 @@
+- top: import { workoutRecords } from './tenrm.js'
+
+- find: |-
+    w.prs = []
+    w.entries.forEach(e => {
+      const loads = e.sets.filter(s => s.done && !isWarmupRow(s)).map(s => s.w).filter((x): x is number => x! > 0)
+      const mx = loads.length ? loads.reduce((a, b) => betterWeight(e.id, a, b)) : 0
+      if (beatsWeight(e.id, mx, bestWeightFor(S, e.id, entryDbLoad(e)))) w.prs!.push(e.id)
+    })
+  replace: w.prs = workoutRecords(S, w.entries, w)

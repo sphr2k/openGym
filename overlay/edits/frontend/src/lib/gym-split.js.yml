@@ -1,0 +1,10 @@
+- find: gymSplitView(S, exId) {
+  replace: gymSplitView(S, exId, place = contextOf(S, exId)) {
+
+- find: |-
+    const ctx = contextOf(S, exId)
+    const key = `${exId}\u0000${ctx.gym}\u0000${ctx.brand.toLocaleLowerCase()}`
+  replace: |-
+    const ctx = place
+    // The length is in the key: a caller may grow the same array (rebuildPrHistory's `previous`).
+    const key = `${exId}\u0000${ctx.gym}\u0000${ctx.brand.toLocaleLowerCase()}\u0000${S.workouts.length}`

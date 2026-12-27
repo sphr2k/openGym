@@ -1,0 +1,7 @@
+- find: b.dataset.leaving = '1'
+  after: |-
+    const url = new URL(location.href)
+    if (url.searchParams.has('gymRetry')) {
+      url.searchParams.delete('gymRetry')
+      history.replaceState(history.state, '', url.href)
+    }

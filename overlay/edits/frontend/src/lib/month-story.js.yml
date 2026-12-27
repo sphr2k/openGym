@@ -1,0 +1,2 @@
+- find: "[]).prs"
+  replace: "[], w).prs"

@@ -1,0 +1,52 @@
+- top: import { recordHistory, recordPhaseView, recordPhase, allTimeHistory } from './record-period.js'
+
+- find: export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
+  replace: |-
+    // `perGym` (default): the best and the PR markers count the sessions the records read, which for an
+    // exercise kept per gym is the place it is done now (#68). The history sheet passes false when a
+    // gym or brand is chosen there: that choice is already the comparison group.
+    export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS, perGym = true } = {}) {
+
+- find: const workouts = historyAs(S, exId, currentDbLoad(S, exId))?.workouts || []
+  after: |-
+    const counted = new Set(((perGym ? recordHistory(S, exId) : recordPhaseView(S, exId))?.workouts || [])
+      .filter(w => (w.entries || []).some(e => e?.id === exId)).map(w => w.id))
+
+- find: ": [] }"
+  replace: ": [], e1rmBest: 0, comeback: null }"
+
+- find: ", prId = null"
+  replace: ", prId = null, e1rmBest = 0"
+
+- find: |-
+    // "PR" goes on the session that first reached the all-time best, not on every session
+    // that later matched it — one marker says where the record was set.
+    if (value != null && (metric === 'weight' ? beatsWeight(exId, value, best) : value > best)) { best = value; prId = w.id }
+  replace: |-
+    // Mark the first session to reach the best in the record period.
+    const record = counted.has(w.id)
+    if (value != null && record && (metric === 'weight' ? beatsWeight(exId, value, best) : value > best)) { best = value; prId = w.id }
+
+- find: "if (e1rm != null) e1rmPoints.push({ t, d: w.d, y: e1rm })"
+  after: if (e1rm != null && record && e1rm > e1rmBest) e1rmBest = e1rm
+
+- find: return {
+  before: |
+    // After a break (#78) the best is the comeback phase's, and the all-time best of the same
+    // sessions stays in view as the reference. Shown only where the records are read (perGym).
+    let comeback = null
+    if (perGym && best > 0 && recordPhase(S, exId).comeback) {
+      const comparable = new Set((allTimeHistory(S, exId)?.workouts || []).map(w => w.id))
+      const allTime = Math.max(0, ...sessions.filter(s => s.value != null && comparable.has(s.id)).map(s => s.value))
+      if (allTime > best) comeback = { since: sessions.find(s => counted.has(s.id))?.d ?? null, value: allTime, pct: Math.round(best / allTime * 100) }
+    }
+
+- find: |-
+    sessions: sessions.slice(-limit).reverse().map(s => ({ ...s, pr: s.id === prId })),
+    points, e1rmPoints,
+  replace: |-
+    sessions: sessions.slice(-limit).reverse().map(s => ({ ...s, pr: prId != null && s.id === prId })),
+    points, e1rmPoints, e1rmBest, comeback,
+
+- find: of S?.
+  replace: of recordHistory(S, exId)?.

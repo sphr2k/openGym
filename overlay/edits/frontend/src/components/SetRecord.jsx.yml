@@ -1,0 +1,2 @@
+- find: "if (kind === 'reps') return assisted ? t('Most reps with this help') : t('Most reps at this weight')"
+  after: if (kind === 'hold') return t('Longest hold')

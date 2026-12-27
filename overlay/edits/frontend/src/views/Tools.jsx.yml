@@ -1,0 +1,27 @@
+- top: import { recordHistory } from '../lib/record-period.js'
+
+- find: const lifts = useMemo(() => {
+  after: "  const history = recordHistory(S)"
+
+- find: of S.workouts
+  replace: of history.workouts
+
+- find: |-
+    .map(id => ({ id, best: best1RM(S, id, formula, currentDbLoad(S, id)) })).filter(x => x.best?.est > 0).slice(0, 6)
+    }, [S.workouts, formula]) // eslint-disable-line react-hooks/exhaustive-deps
+  replace: |-
+    .map(id => ({ id, best: best1RM(recordHistory(S, id), id, formula, currentDbLoad(S, id)) })).filter(x => x.best?.est > 0).slice(0, 6)
+    }, [S.workouts, S.exGym, S.activeEquipId, S.active?.gym, formula]) // eslint-disable-line react-hooks/exhaustive-deps
+
+- find: "S, id, formulaOf(S), currentDbLoad(S, id)) : null), [S.workouts"
+  replace: "recordHistory(S, id), id, formulaOf(S), currentDbLoad(S, id)) : null), [S.workouts, S.exGym, S.activeEquipId, S.active?.gym"
+
+- find: "> best1RM(S, id,"
+  replace: "> best1RM(recordHistory(S, id), id,"
+
+- find: |-
+    return Math.round(total * 2) / 2
+    }, [S.workouts, formula]) // eslint-disable-line react-hooks/exhaustive-deps
+  replace: |-
+    return Math.round(total * 2) / 2
+    }, [S.workouts, S.exGym, S.activeEquipId, S.active?.gym, formula]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,0 +1,19 @@
+- top: import { EXERCISE_SECONDARY_REMOVALS } from './exercise-muscle-overrides.js'
+
+- find: "const catalogueExercise = (ex: CatalogueExercise): CatalogueExercise => {"
+  after: |2-
+      // Fork-local corrections are applied at lookup time, never to generated catalogue data.
+      // Both the frontend and MCP import this canonical exercise index.
+      const excluded = (EXERCISE_SECONDARY_REMOVALS as Record<string, string[] | undefined>)[ex?.id!]
+      const sm = ((ex.sm || []) as string[]).filter(m => !excluded?.includes(m))
+      const corrected: CatalogueExercise = excluded
+        ? { ...ex, sm, mg: '' }
+        : ex
+      if (excluded) corrected.mg = sm[0] || ''
+
+- find: |-
+    if (!metadata) return ex
+    const out = { ...ex, ...metadata }
+  replace: |-
+    if (!metadata) return corrected
+    const out = { ...corrected, ...metadata }

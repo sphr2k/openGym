@@ -1,0 +1,4 @@
+- top: import { forecastRirOf } from './adaptive-progression.js'
+
+- find: if (e.inc > 0) o.inc = e.inc
+  after: if (mode === 'reps' && forecastRirOf(e) > 0) o.forecastRir = forecastRirOf(e)

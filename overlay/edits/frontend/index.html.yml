@@ -1,0 +1,22 @@
+- find: function fail(title, detail) {
+  replace: |-
+    // A module request cannot show an Access login. Retry as a real navigation
+    // once, keeping the route and bounding retries even without sessionStorage.
+    function retry() {
+      var url = new URL(location.href);
+      url.searchParams.set('gymRetry', String(Date.now()));
+      location.replace(url.href);
+    }
+    function fail(title, detail, script) {
+
+- find: ", detail);"
+  replace: ", detail, script);"
+
+- find: shown = true;
+  after: if (script && navigator.onLine !== false && !new URL(location.href).searchParams.has('gymRetry')) return retry();
+
+- find: onclick = function (
+  replace: "onclick = script ? retry : function ("
+
+- find: "'));"
+  replace: "'), t.type === 'module' && /\\/assets\\/index-/.test(t.src));"

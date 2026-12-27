@@ -1,0 +1,17 @@
+- top: |-
+    import { compactExerciseName } from '../lib/exercise-families.js'
+    import { workSetGroups } from '../lib/workout-reference-sets.js'
+    import './workout-overlay.css'
+
+- find: const names = c.unit.map(idx => exerciseNameText(exOr(entries[idx].id))).join(' + ')
+  after: |-
+    const shortNames = c.unit.map(idx => {
+      const ex = exOr(entries[idx].id)
+      return compactExerciseName(entries[idx].id, exerciseNameText(ex))
+    }).join(' + ')
+    const segments = c.unit.flatMap(idx => workSetGroups(entries[idx].sets).map(group => group.rows.every(s => s.done)))
+
+- find: <span>{c.n}</span>{c.unit.length > 1 && <Icon name="link" />}
+  replace: |-
+    <span className="wchip-name"><span className="wchip-number">{c.n}</span><span className="wchip-title">{shortNames}</span>{c.unit.length > 1 && <Icon name="link" />}</span>
+    <span className="wchip-segments" aria-hidden="true">{segments.map((done, i) => <i key={i} className={done ? 'done' : ''} />)}</span>

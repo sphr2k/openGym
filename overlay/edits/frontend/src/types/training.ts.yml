@@ -1,0 +1,15 @@
+- find: "| 'triple'"
+  replace: "| 'forecast' | 'triple'"
+
+- find: "amrap?: number"
+  after: |-
+    /** Imported sessions with mixed loads: the most frequent work load and whether loads mixed. */
+    mixedLoads?: boolean
+    workingWeight?: number
+    /** The work rows the load forecast reads (forecastSessions). */
+    workSets?: SetRow[]
+
+- find: "amrap?: number"
+  after: |-
+    /** Every logged row, not enumerable (withRows). */
+    rows?: SetRow[]

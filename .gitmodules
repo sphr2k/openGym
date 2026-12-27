@@ -1,0 +1,5 @@
+[submodule "upstream"]
+	path = upstream
+	url = https://github.com/DuarteSantos8/openGym.git
+	shallow = true
+	ignore = dirty

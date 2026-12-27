@@ -1,0 +1,31 @@
+- top: import { recordHistory } from '../lib/record-period.js'
+
+- find: and the recent sessions under it stay all-time
+  replace: follows the record period and the recent sessions use the full log
+
+- find: best1RM(XS, curEx
+  replace: best1RM(recordHistory(XS, curEx), curEx
+
+- find: .max(...maxPts
+  replace: .max(0, ...maxPts
+
+- find: "const relPts = relUsed === 'top' ? relTop : relE1"
+  after: const relBest = Math.max(0, ...relPts.map(p => p.y * 100))
+
+- find: |-
+    {onRel ? <> · {t('Best:')}{' '}<b>{fmtNum(Math.max(0, ...relPts.map(p => p.y * 100)))} % BW</b></>
+      : onMax ? <> · {t('Best:')}{' '}<b>{maxBest} {t('reps')}</b></>
+      : onEff || onSets ? '' : <> · {t('Best:')}{' '}<b>{fmtNum(onE1 ? e1Best.est : exBest)} {onE1 ? XS.unit : exUnit}</b>
+  replace: |-
+    {!onEff && !onSets && (() => {
+      const best = onRel ? relBest : onMax ? maxBest : onE1 ? e1Best?.est : exBest
+      const unit = onRel ? '% BW' : onMax ? t('reps') : onE1 ? XS.unit : exUnit
+      return best > 0 && <> · {t('Best:')}{' '}<b>{fmtNum(best)} {unit}</b>
+
+- find: "{onE1 && e1Spread && <span className=\"dim e1-range\"> ({isoRun(fmtNum(e1Spread.low) + '–' + fmtNum(e1Spread.high))})</span>}</>}"
+  replace: |-
+    {onE1 && e1Spread && <span className="dim e1-range"> ({isoRun(fmtNum(e1Spread.low) + '–' + fmtNum(e1Spread.high))})</span>}</>
+    })()}
+
+- find: onE1 && <div className
+  replace: onE1 && e1Best && <div className

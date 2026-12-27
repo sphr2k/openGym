@@ -1,0 +1,4 @@
+- top: import { recordHistory } from './record-period.js'
+
+- find: best1RM(S, exId
+  replace: best1RM(recordHistory(S, exId), exId

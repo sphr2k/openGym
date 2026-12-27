@@ -1,0 +1,6 @@
+- find: "{/* Off: warm-up rows lose their effort cell, in every layout and Focus (#1374). */}"
+  before: |-
+    {on('effort') && effortOf(S) === 'rir' && <Row icon="gauge" iconTint="var(--purple)" title={t('Default to RIR 0')}>
+      <Switch aria-label={t('Default to RIR 0')} checked={S.defaultRir === true}
+        onChange={v => update(s => { s.defaultRir = v })} />
+    </Row>}

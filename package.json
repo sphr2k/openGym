@@ -1,5 +1,8 @@
 {
-  "devDependencies": {
-    "js-yaml": "^4.1.0"
+  "name": "opengym",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "yaml": "2.9.1"
   }
 }

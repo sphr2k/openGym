@@ -1,0 +1,10 @@
+- top: import { creditsStrengthSets } from './exercise-muscle-overrides.js'
+
+- find: "[]): MuscleWeights"
+  replace: "[], { includeNonStrength = false }: { includeNonStrength?: boolean } = {}): MuscleWeights"
+
+- find: "const source = historical?.muscleWeights ? historical : (EXIDX[id!] || historical || item)"
+  after: |-
+    // Stretching/cardio activities may describe the body region but do not count
+    // towards hypertrophy effective sets, irrespective of stored history metadata.
+    if (!includeNonStrength && (!creditsStrengthSets(source) || !creditsStrengthSets(EXIDX[id!]))) return

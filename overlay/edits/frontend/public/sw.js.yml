@@ -1,0 +1,74 @@
+- find: |-
+    every deploy is a new worker with its own cache and the previous build's files are dropped on
+    activate; the media cache (`MEDIA`) is kept across builds. */
+  replace: |-
+    every deploy is a new worker with its own cache. Keep the previous build's code for pages
+    that are still running it; the media cache (`MEDIA`) is kept across builds. */
+
+- find: "// What the shell needs to boot without a network: index.html plus every script/style/icon it"
+  before: |
+    // A SPA fallback can return HTML with status 200 for a removed JavaScript chunk.
+    const isCodeResponse = res => res?.ok && !res.redirected && !/text\/html/i.test(res.headers?.get('content-type') || '')
+
+- find: r.ok || r.redirected
+  replace: isCodeResponse(r)
+
+- find: r.ok && !r.redirected
+  replace: isCodeResponse(r)
+
+- find: |-
+    // DEVICE_CACHE holds this browser's device id (the push re-register below needs it): not a
+    // build, so an update never sweeps it.
+    const old = (await caches.keys()).filter(k => k !== CACHE && k !== MEDIA && k !== DEVICE_CACHE)
+    // A build from before MEDIA existed kept its media in its own cache: move it across first,
+    // so the first update to this worker does not cost what the device already had offline.
+  replace: |-
+    const old = (await caches.keys()).filter(k => k !== CACHE && k.startsWith('opengym-rt-'))
+    // A resumed Home Screen page can still request a lazy chunk from the previous build.
+    // CacheStorage lists caches in creation order; keep at most one complete predecessor.
+    let previous = null
+    for (const name of [...old].reverse()) {
+      const candidate = await caches.open(name)
+      if (!await candidate.match('index.html')) continue
+      if ((await candidate.keys()).some(request => isHashedAsset(new URL(request.url || request, location.origin).pathname))) {
+        previous = name
+        break
+      }
+    }
+    // Migrate media from legacy build caches before sweeping them.
+
+- find: .all(old.map(k => caches
+  replace: .all(old.filter(k => k !== previous).map(k => caches
+
+- find: then(hit => hit || fetch
+  replace: "catch(() => undefined).then(hit => isCodeResponse(hit) ? hit : fetch"
+
+- find: res.ok && !res.redirected)
+  replace: isCodeResponse(res))
+
+- find: if (isMediaPath(url.pathname)) {
+  before: |-
+    // Let the browser follow the login redirect even on a slow connection.
+    if (e.request.mode === 'navigate' && url.searchParams.has('gymRetry')) return
+
+- find: |-
+    const fromCache = () => caches.match(e.request, { ignoreSearch: true }).then(hit =>
+      hit || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined))
+  replace: |-
+    // A new navigation must open the current shell. A previous document is only useful
+    // to answer its own immutable asset URLs, never as the HTML for a fresh launch.
+    const fromCache = async () => {
+      if (e.request.mode !== 'navigate') return caches.match(e.request, { ignoreSearch: true })
+      const current = await caches.open(CACHE)
+      return current.match('index.html')
+    }
+
+- find: |-
+    const slow = setTimeout(() => fromCache().then(hit => { if (hit) resolve(hit) }, () => {}), NET_WAIT_MS)
+    fetch(e.request).then(res => {
+  replace: |-
+    const slow = setTimeout(() => fromCache().then(hit => { if (hit) resolve(hit) }, () => {}), NET_WAIT_MS)
+    fetch(e.request, e.request.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(res => {
+
+- find: res.ok)
+  replace: e.request.mode !== 'navigate' && res.ok && !res.redirected)

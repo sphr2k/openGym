@@ -1,0 +1,85 @@
+- top: |-
+    import { recordHistory } from '../lib/record-period.js'
+    import { AdaptiveSuggestion, BestSetPill, MoreLastTime, SetMeta, WorkoutEnd, proposedEffort, shownPlan, storeProposedRir, trendMetric, useWorkoutExtras } from '../components/WorkoutExtras.jsx'
+
+- find: tr)}</span
+  replace: tr)}{trendMetric(tr, S.unit)}</span
+
+- find: bestWeightFor(H, entry
+  replace: bestWeightFor(recordHistory(H, entry.id), entry
+
+- find: recBase = mode === 'reps' &&
+  replace: recBase = (mode === 'reps' || mode === 'time') &&
+
+- find: const row = entry.sets[hintAt]
+  after: |-
+    // Record targets can point far beyond what this progression actually prescribed.
+    if (entry.plan?.policy === 'forecast') return null
+
+- find: ": bestHist > 0 && bestKept > 0 ? betterWeight(entry.id, bestHist, bestKept) : Math.max(bestHist, bestKept)"
+  after: "const extras = useWorkoutExtras({ S, H, entry, mode, last, bestLoad: bestHist, editing })"
+
+- find: .sessionTarget ? null
+  replace: .sessionTarget || extras.adaptive ? null
+
+- find: "entry.planned && mode !== 'cardio' ? entry.planned : null"
+  replace: shownPlan(entry, mode, editing)
+
+- find: |-
+    const v = s[col.f] ?? null
+    const rir = col.eff === 'rpe' ? (v == null ? null : 10 - v) : v
+    const color = effortColor(rir)
+  replace: |-
+    const proposed = editing ? null : proposedEffort(S, entry, s, col)
+    const v = s[col.f] ?? proposed
+    const rir = col.eff === 'rpe' ? (v == null ? null : 10 - v) : v
+    const color = proposed == null ? effortColor(rir) : null
+
+- find: |-
+    const v = sd[col.f] ?? null
+    const rir = col.eff === 'rpe' ? (v == null ? null : 10 - v) : v
+    const color = effortColor(rir)
+  replace: |-
+    const proposed = editing ? null : proposedEffort(S, entry, s, col, sd)
+    const v = sd[col.f] ?? proposed
+    const rir = col.eff === 'rpe' ? (v == null ? null : 10 - v) : v
+    const color = proposed == null ? effortColor(rir) : null
+
+- find: "{best > 0 && <span className=\"tag nocap\">{t('Best:')} {fmtWeight(best, S.unit)}</span>}"
+  replace: <BestSetPill x={extras} fallback={best > 0 && <span className="tag nocap">{t('Best:')} {fmtWeight(best, S.unit)}</span>} />
+
+- find: "{refLine}"
+  replace: ""
+
+- find: (H.workouts
+  replace: (recordHistory(H, entry.id).workouts
+
+- find: "{loadLine(String(i))}"
+  after: <AdaptiveSuggestion x={extras} i={i} name={label => inSet(s, i, label)} onApply={change => mutSet(i, change)} />
+
+- find: "{!pairTail && recordLine(i)}"
+  after: "{!pairTail && <SetMeta x={extras} i={i} dense={dense} className={(col3 ? ' eff3' : '') + (timed && !editing ? ' timed' : '')} />}"
+
+- find: "<div style={{ height: 8 }} />"
+  before: "{!dense && <MoreLastTime x={extras} />}"
+
+- find: ) || modeAt(idx) !== 'reps') return
+  replace: ) || !['reps', 'time'].includes(modeAt(idx))) return
+
+- find: ", onFocusProgress } ="
+  replace: ", onFocusProgress, confirmVisibleRir = false } ="
+
+- find: // recomputed by toggleSide, so every completion check below still reads a single boolean.
+  after: if (!editing && confirmVisibleRir) storeProposedRir(s, e, i, side)
+
+- find: const checkedToggle = (idx, i, side, opts) => {
+  after: "  opts = { ...opts, confirmVisibleRir: true }"
+
+- find: "<div style={{ height: 12 }} />"
+  to: |-
+    {editing ? t('Save changes') : allDone ? t('Finish workout') : t('Finish workout early · {0} exercises', exDone + '/' + A.entries.length)}
+      </button>
+    })()}
+  replace: |-
+    <WorkoutEnd workout={A} editing={editing} onMove={moveCurrentUnit} onFinish={finishWorkout}
+      canMove={wc.exerciseButtons ? dir => !working && canMoveActiveWorkoutUnit(A, cur, dir) : null} />

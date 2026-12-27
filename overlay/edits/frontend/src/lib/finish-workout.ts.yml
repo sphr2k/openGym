@@ -1,0 +1,14 @@
+- top: |-
+    import { recordHistory } from './record-period.js'
+    import { workoutRecords } from './tenrm.js'
+
+- find: (H, exId
+  replace: (recordHistory(H, exId), exId
+
+- find: "// `prs`: the exercises whose top load is a PR."
+  to: return { prs, e1prs }
+  replace: |-
+    // Primary PRs use the same estimated 10RM as the set label and historical rebuild.
+    // Keep the return shape for the summary; separate 1RM charts remain upstream's.
+    export function sessionPrs(H: State, entries: Entry[] | null | undefined, workout: Workout | null | undefined = H?.active): { prs: string[]; e1prs: ({ id: string } & OneRmRecord)[] } {
+      return { prs: workoutRecords(H, entries, workout), e1prs: [] }
